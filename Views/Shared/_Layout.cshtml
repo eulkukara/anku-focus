@@ -39,6 +39,20 @@
                             <li class="nav-item">
                                 <span class="nav-link text-dark font-weight-bold">Hoş geldin, @User.Identity?.Name!</span>
                             </li>
+                            
+                            <!-- Eklediğimiz Profilim Linki Başlangıcı -->
+                            <li class="nav-item">
+                                <a class="nav-link text-primary fw-bold" asp-controller="Account" asp-action="Profile">Profilim</a>
+                            </li>
+                            <!-- Eklediğimiz Profilim Linki Bitişi -->
+
+
+                            <!-- Eklediğimiz Admin Paneli Linki Başlangıcı -->
+                            <li class="nav-item">
+                                <a class="nav-link text-danger fw-bold" asp-controller="Admin" asp-action="Index">Admin Paneli</a>
+                            </li>
+                            <!-- Eklediğimiz Admin Paneli Linki Bitişi -->
+
                             <li class="nav-item">
                                 <form class="form-inline" asp-controller="Account" asp-action="Logout" method="post">
                                     <button type="submit" class="nav-link btn btn-link text-danger border-0">Çıkış Yap</button>
