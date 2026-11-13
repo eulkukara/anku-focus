@@ -1,8 +1,537 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@using AnkuFocus.Models
+@{
+    ViewData["Title"] = "Odaklan";
+    var tags = ViewBag.Tags as List<Tag> ?? new List<Tag>();
+    int dailyStreak = ViewBag.DailyStreak != null ? (int)ViewBag.DailyStreak : 0;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="d-flex flex-column align-items-center justify-content-center py-3">
+
+    <!-- ÜST BİLGİ ROZETİ: GÜNLÜK SERİ & DURUM MESAJI -->
+    <div class="mb-3 d-flex align-items-center gap-2">
+        <span class="badge px-3 py-2" style="background: rgba(28, 37, 65, 0.85); border: 1px solid var(--border-subtle); color: var(--accent-sky); border-radius: 12px; font-size: 0.85rem;">
+            🔥 Günlük Seri: <strong id="streakBadgeValue">@dailyStreak</strong> Gün
+        </span>
+    </div>
+
+    <!-- 1. MOD GEÇİŞİ: POMODORO | TIMER (SEGMENTED CONTROL) -->
+    <div class="segmented-control mb-4" id="modeSwitcher">
+        <button type="button" class="segment-btn active" id="btnModePomodoro" onclick="switchMode('Pomodoro')">
+            Pomodoro
+        </button>
+        <button type="button" class="segment-btn" id="btnModeTimer" onclick="switchMode('Timer')">
+            Timer
+        </button>
+    </div>
+
+    <!-- 2. MERKEZ YUVARLAK SAYAÇ VE SVG HALKASI -->
+    <div class="timer-circle-wrapper mb-4">
+        <!-- SVG Progress Halkası (r=145 -> Çevre = 2 * pi * 145 ≈ 911.06) -->
+        <svg class="timer-svg" viewBox="0 0 310 310">
+            <circle class="timer-ring-bg" cx="155" cy="155" r="145"></circle>
+            <circle class="timer-ring-progress" id="progressRing" cx="155" cy="155" r="145"
+                    stroke-dasharray="911.06" stroke-dashoffset="0"></circle>
+        </svg>
+
+        <!-- Daire İçi İçerik (Rakamlar tam merkezde sabit) -->
+        <div class="timer-inner-content">
+            <!-- Mola Zamanı Rozeti -->
+            <span id="breakStatusBadge" class="badge d-none"
+                  style="position: absolute; top: 54px; left: 50%; transform: translateX(-50%); background: rgba(78, 154, 129, 0.2); color: #86EFAC; border: 1px solid var(--accent-emerald); border-radius: 8px; font-size: 0.78rem; white-space: nowrap;">
+                Mola Zamanı
+            </span>
+
+            <!-- Daire İçi Süre Türü Seçici -->
+            <div class="duration-type-switch" id="durationTypeSwitch">
+                <button type="button" class="duration-type-btn active" id="btnSelectWork" onclick="selectConfigTarget('work')">
+                    Pomodoro Süresi
+                </button>
+                <span style="color: var(--border-subtle);">|</span>
+                <button type="button" class="duration-type-btn" id="btnSelectBreak" onclick="selectConfigTarget('break')">
+                    Mola Süresi
+                </button>
+            </div>
+
+            <!-- Yukarı Ok Butonu -->
+            <button type="button" class="arrow-adjust-btn" id="btnIncreaseTime" onclick="adjustTime(1)" title="Süreyi Artır">
+                ▲
+            </button>
+
+            <!-- Ana Dijital Zaman Göstergesi (Tam Merkez) -->
+            <div class="timer-digits" id="timerDisplay">60:00</div>
+
+            <!-- Aşağı Ok Butonu -->
+            <button type="button" class="arrow-adjust-btn" id="btnDecreaseTime" onclick="adjustTime(-1)" title="Süreyi Azalt">
+                ▼
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. ETİKET SEÇİM ALANI ("Ders Çalışma", "Spor" ve "+" Butonu) -->
+    <div class="w-100 mb-4 text-center">
+        <div class="tags-container" id="tagsContainer">
+            @for (int i = 0; i < tags.Count; i++)
+            {
+                var tag = tags[i];
+                // İlk etiket ("Ders Çalışma") varsayılan seçili gelir
+                <button type="button"
+                        class="tag-chip @(i == 0 ? "selected" : "")"
+                        data-tag-id="@tag.Id"
+                        onclick="selectTag(this)">
+                    #@tag.Name
+                </button>
+            }
+
+            <!-- Yeni Etiket Ekleme ("+") Butonu -->
+            <button type="button" class="tag-add-btn" id="btnShowAddTag" onclick="toggleAddTagBox()" title="Yeni Etiket Ekle">
+                +
+            </button>
+        </div>
+
+        <!-- "+" Butonuna Tıklanınca Açılan Mini Etiket Ekleme Kutusu -->
+        <div id="addTagBox" class="mt-2 d-none justify-content-center align-items-center gap-2">
+            <input type="text" id="newTagNameInput" class="form-control form-control-dark form-control-sm"
+                   style="max-width: 200px;" placeholder="Örn: Algoritmalar" maxlength="50" />
+            <button type="button" class="btn btn-sm px-3" style="background: var(--accent-blue); color: #fff; border-radius: 10px;" onclick="createNewTag()">
+                Ekle
+            </button>
+            <button type="button" class="btn btn-sm px-2 text-muted" onclick="toggleAddTagBox()">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- 4. ANA AKSİYON BUTONLARI (KENARLARI YUVARLATILMIŞ DİKDÖRTGEN) -->
+    <div class="d-flex justify-content-center align-items-center gap-3 flex-wrap" id="actionButtonsContainer">
+        <!-- Başlangıçta tek mavi Başlat butonu görünür -->
+        <button type="button" class="btn-focus-action btn-action-start" id="btnStart" onclick="startTimer()">
+            Başlat
+        </button>
+
+        <!-- Pomodoro Çalışırken Görünür -->
+        <button type="button" class="btn-focus-action btn-action-giveup d-none" id="btnGiveUp" onclick="giveUpPomodoro()">
+            Pes Et
+        </button>
+
+        <!-- Otomatik Mola Sırasında Görünür -->
+        <button type="button" class="btn-focus-action btn-action-skip d-none" id="btnSkipBreak" onclick="skipBreak()">
+            Molayı Atla
+        </button>
+
+        <!-- Serbest Timer Çalışırken Görünür -->
+        <button type="button" class="btn-focus-action btn-action-pause d-none" id="btnPause" onclick="pauseFreeTimer()">
+            Durdur
+        </button>
+
+        <!-- Serbest Timer Durdurulduğunda Yan Yana Görünür -->
+        <button type="button" class="btn-focus-action btn-action-start d-none" id="btnResume" onclick="resumeFreeTimer()">
+            Devam Et
+        </button>
+        <button type="button" class="btn-focus-action btn-action-save d-none" id="btnSaveReset" onclick="saveAndResetFreeTimer()">
+            Kaydet ve Sıfırla
+        </button>
+    </div>
+
+    <!-- KULLANICI BİLGİLENDİRME BİLDİRİMİ (TOAST MESAJI) -->
+    <div id="statusToast" class="mt-3 text-center" style="min-height: 24px; font-size: 0.9rem; color: var(--accent-sky);"></div>
 </div>
+
+@section Scripts {
+    <script>
+        // =========================================================
+        // 1. SAYAÇ SABİTLERİ VE DURUM DEĞİŞKENLERİ
+        // =========================================================
+        const POMODORO_STEPS = [10, 15, 20, 25, 30, 45, 60, 90, 120, 135, 150, 165, 180];
+        const BREAK_STEPS = [5, 10, 15, 20, 30, 45, 60];
+        const RING_CIRCUMFERENCE = 911.06; // 2 * Math.PI * 145
+
+        let currentMode = 'Pomodoro';      // 'Pomodoro' veya 'Timer'
+        let configTarget = 'work';         // 'work' (Pomodoro Süresi) veya 'break' (Mola Süresi)
+        let workIndex = 6;                 // Varsayılan: 60 dk (POMODORO_STEPS[6])
+        let breakIndex = 0;                // Varsayılan: 5 dk (BREAK_STEPS[0])
+
+        let isRunning = false;
+        let isBreakPhase = false;          // Pomodoro bitip otomatik molaya geçildi mi?
+        let timerInterval = null;
+
+        // Date.now() tabanlı hassas zaman ölçümü değişkenleri (Sekme değişse bile şaşmaz)
+        let phaseStartTimestamp = 0;       // Başlatıldığı anki milisaniye
+        let targetDurationSeconds = 3600;  // Pomodoro/Mola hedef süresi (sn)
+        let accumulatedFreeSeconds = 0;    // Serbest Timer'da duraklatılana kadar biriken süre (sn)
+
+        // Seçili Etiket ID'si (Varsayılan olarak ilk etiket seçilir)
+        let selectedTagId = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const firstTag = document.querySelector(".tag-chip.selected");
+            if (firstTag) {
+                selectedTagId = parseInt(firstTag.getAttribute("data-tag-id"));
+            }
+            updateSetupUI();
+        });
+
+        // =========================================================
+        // 2. WEB AUDIO API İLE ZARİF BİLDİRİM SESİ
+        // =========================================================
+        function playGentleChime() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = [523.25, 659.25, 783.99]; // Do - Mi - Sol yumuşak akor geçişi
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.18);
+
+                    gain.gain.setValueAtTime(0.001, audioCtx.currentTime + idx * 0.18);
+                    gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + idx * 0.18 + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + idx * 0.18 + 0.9);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + idx * 0.18);
+                    osc.stop(audioCtx.currentTime + idx * 0.18 + 0.95);
+                });
+            } catch (e) {
+                console.warn("Ses çalınamadı:", e);
+            }
+        }
+
+        // =========================================================
+        // 3. MOD VE SÜRE AYARLAMA FONKSİYONLARI
+        // =========================================================
+        function switchMode(mode) {
+            if (isRunning || accumulatedFreeSeconds > 0) return; // Çalışırken veya duraklatılmışken mod değişmez
+            currentMode = mode;
+
+            document.getElementById("btnModePomodoro").classList.toggle("active", mode === 'Pomodoro');
+            document.getElementById("btnModeTimer").classList.toggle("active", mode === 'Timer');
+
+            updateSetupUI();
+        }
+
+        function selectConfigTarget(target) {
+            if (isRunning) return;
+            configTarget = target;
+            document.getElementById("btnSelectWork").classList.toggle("active", target === 'work');
+            document.getElementById("btnSelectBreak").classList.toggle("active", target === 'break');
+            updateSetupUI();
+        }
+
+        function adjustTime(direction) {
+            if (isRunning || currentMode !== 'Pomodoro') return;
+
+            if (configTarget === 'work') {
+                const nextIdx = workIndex + direction;
+                if (nextIdx >= 0 && nextIdx < POMODORO_STEPS.length) {
+                    workIndex = nextIdx;
+                }
+            } else {
+                const nextIdx = breakIndex + direction;
+                if (nextIdx >= 0 && nextIdx < BREAK_STEPS.length) {
+                    breakIndex = nextIdx;
+                }
+            }
+            updateSetupUI();
+        }
+
+        // Başlangıç ekranı görsellerini ve ok sınırlarını günceller
+        function updateSetupUI() {
+            const durationSwitch = document.getElementById("durationTypeSwitch");
+            const btnInc = document.getElementById("btnIncreaseTime");
+            const btnDec = document.getElementById("btnDecreaseTime");
+            const ring = document.getElementById("progressRing");
+
+            ring.classList.remove("break-mode");
+            ring.style.strokeDashoffset = 0; // Tam dolu halka
+
+            if (currentMode === 'Pomodoro') {
+                durationSwitch.classList.remove("invisible");
+                btnInc.classList.remove("invisible");
+                btnDec.classList.remove("invisible");
+
+                if (configTarget === 'work') {
+                    const mins = POMODORO_STEPS[workIndex];
+                    document.getElementById("timerDisplay").textContent = formatSeconds(mins * 60);
+                    btnDec.disabled = (workIndex === 0);
+                    btnInc.disabled = (workIndex === POMODORO_STEPS.length - 1);
+                } else {
+                    const mins = BREAK_STEPS[breakIndex];
+                    document.getElementById("timerDisplay").textContent = formatSeconds(mins * 60);
+                    btnDec.disabled = (breakIndex === 0);
+                    btnInc.disabled = (breakIndex === BREAK_STEPS.length - 1);
+                }
+            } else {
+                // Serbest Timer Modu: Oklar ve süre seçici gizlenir, 00:00 görünür
+                durationSwitch.classList.add("invisible");
+                btnInc.classList.add("invisible");
+                btnDec.classList.add("invisible");
+                document.getElementById("timerDisplay").textContent = "00:00";
+            }
+        }
+
+        // =========================================================
+        // 4. SAYAÇ BAŞLATMA, DURDURMA VE MOLA AKIŞI
+        // =========================================================
+        function startTimer() {
+            clearToast();
+            isRunning = true;
+            isBreakPhase = false;
+
+            // Odak Modunu aç (Üst menü soluklaşır, mod seçici ve oklar gizlenir)
+            document.body.classList.add("focus-mode-active");
+            document.getElementById("modeSwitcher").classList.add("locked");
+            document.getElementById("durationTypeSwitch").classList.add("invisible");
+            document.getElementById("btnIncreaseTime").classList.add("invisible");
+            document.getElementById("btnDecreaseTime").classList.add("invisible");
+
+            if (currentMode === 'Pomodoro') {
+                // Her zaman Pomodoro Süresi üzerinden geri sayımı başlatır (Mola seçili kalmış olsa bile)
+                const workMinutes = POMODORO_STEPS[workIndex];
+                targetDurationSeconds = workMinutes * 60;
+                phaseStartTimestamp = Date.now();
+
+                showOnlyButtons(["btnGiveUp"]);
+                timerInterval = setInterval(tickPomodoro, 250);
+            } else {
+                // Serbest Timer ileri sayım
+                accumulatedFreeSeconds = 0;
+                phaseStartTimestamp = Date.now();
+
+                showOnlyButtons(["btnPause"]);
+                timerInterval = setInterval(tickFreeTimer, 250);
+            }
+        }
+
+        // Pomodoro ve Otomatik Mola Geri Sayım Döngüsü
+        function tickPomodoro() {
+            const elapsedSeconds = Math.floor((Date.now() - phaseStartTimestamp) / 1000);
+            const remainingSeconds = Math.max(0, targetDurationSeconds - elapsedSeconds);
+
+            document.getElementById("timerDisplay").textContent = formatSeconds(remainingSeconds);
+
+            // SVG Halkayı kalan süreye orantılı kısalt
+            const ratio = remainingSeconds / targetDurationSeconds;
+            const offset = RING_CIRCUMFERENCE * (1 - ratio);
+            document.getElementById("progressRing").style.strokeDashoffset = offset;
+
+            if (remainingSeconds <= 0) {
+                clearInterval(timerInterval);
+                playGentleChime();
+
+                if (!isBreakPhase) {
+                    // Pomodoro başarıyla bitti! Veritabanına kaydet ve otomatik molaya geç
+                    saveStudySessionToServer("Pomodoro", targetDurationSeconds, targetDurationSeconds);
+                    startAutomaticBreak();
+                } else {
+                    // Mola da bitti! Başlangıç durumuna dön
+                    showToast("Mola tamamlandı! Yeni bir odak oturumuna hazırsın.");
+                    resetToInitialState();
+                }
+            }
+        }
+
+        // Pomodoro bitince seçilen mola süresinden otomatik geri sayım başlatır
+        function startAutomaticBreak() {
+            isBreakPhase = true;
+            const breakMinutes = BREAK_STEPS[breakIndex];
+            targetDurationSeconds = breakMinutes * 60;
+            phaseStartTimestamp = Date.now();
+
+            document.getElementById("breakStatusBadge").classList.remove("d-none");
+            const ring = document.getElementById("progressRing");
+            ring.classList.add("break-mode");
+            ring.style.strokeDashoffset = 0;
+
+            showOnlyButtons(["btnSkipBreak"]);
+            showToast("Harika iş! Pomodoro tamamlandı, mola başladı.");
+            timerInterval = setInterval(tickPomodoro, 250);
+        }
+
+        // Kullanıcı Pomodoro sırasında Pes Et butonuna basarsa
+        function giveUpPomodoro() {
+            clearInterval(timerInterval);
+            const elapsedSeconds = Math.floor((Date.now() - phaseStartTimestamp) / 1000);
+
+            if (elapsedSeconds >= 60) {
+                // 60 saniye ve üzeri çalışıldıysa süreyi kaydet (Disiplin % orantılı düşecek)
+                saveStudySessionToServer("Pomodoro", elapsedSeconds, targetDurationSeconds);
+                showToast(`${Math.floor(elapsedSeconds / 60)} dk ${elapsedSeconds % 60} sn kaydedildi. Bir dahaki sefere tamamlayacaksın!`);
+            } else {
+                showToast("1 dakikanın altındaki oturum kaydedilmedi.");
+            }
+
+            resetToInitialState();
+        }
+
+        // Kullanıcı molayı beklemeden bitirmek isterse
+        function skipBreak() {
+            clearInterval(timerInterval);
+            showToast("Mola atlandı.");
+            resetToInitialState();
+        }
+
+        // Serbest Timer İleri Sayım Döngüsü
+        function tickFreeTimer() {
+            const currentRunSeconds = Math.floor((Date.now() - phaseStartTimestamp) / 1000);
+            const totalSeconds = accumulatedFreeSeconds + currentRunSeconds;
+            document.getElementById("timerDisplay").textContent = formatSeconds(totalSeconds);
+        }
+
+        // Serbest Timer Durdur Butonu
+        function pauseFreeTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+
+            const currentRunSeconds = Math.floor((Date.now() - phaseStartTimestamp) / 1000);
+            accumulatedFreeSeconds += currentRunSeconds;
+
+            document.body.classList.remove("focus-mode-active");
+            showOnlyButtons(["btnResume", "btnSaveReset"]);
+        }
+
+        // Serbest Timer Devam Et Butonu
+        function resumeFreeTimer() {
+            isRunning = true;
+            phaseStartTimestamp = Date.now();
+
+            document.body.classList.add("focus-mode-active");
+            showOnlyButtons(["btnPause"]);
+            timerInterval = setInterval(tickFreeTimer, 250);
+        }
+
+        // Serbest Timer Kaydet ve Sıfırla Butonu
+        function saveAndResetFreeTimer() {
+            clearInterval(timerInterval);
+
+            if (accumulatedFreeSeconds >= 60) {
+                saveStudySessionToServer("Timer", accumulatedFreeSeconds, 0);
+                showToast(`${Math.floor(accumulatedFreeSeconds / 60)} dk ${accumulatedFreeSeconds % 60} sn başarıyla kaydedildi!`);
+            } else {
+                showToast("1 dakikanın altındaki süre kaydedilmedi.");
+            }
+
+            resetToInitialState();
+        }
+
+        // Tüm sayacı ve butonları ilk açılış haline döndürür
+        function resetToInitialState() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            isBreakPhase = false;
+            accumulatedFreeSeconds = 0;
+
+            document.body.classList.remove("focus-mode-active");
+            document.getElementById("modeSwitcher").classList.remove("locked");
+            document.getElementById("breakStatusBadge").classList.add("d-none");
+
+            showOnlyButtons(["btnStart"]);
+            updateSetupUI();
+        }
+
+        // =========================================================
+        // 5. BACKEND AJAX İSTEKLERİ (OTURUM KAYDI VE YENİ ETİKET)
+        // =========================================================
+        async function saveStudySessionToServer(sessionType, durationSeconds, plannedSeconds) {
+            try {
+                const response = await fetch('/Home/SaveSession', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tagId: selectedTagId,
+                        sessionType: sessionType,
+                        durationSeconds: durationSeconds,
+                        plannedSeconds: plannedSeconds
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success && result.dailyStreak !== undefined) {
+                    document.getElementById("streakBadgeValue").textContent = result.dailyStreak;
+                }
+            } catch (err) {
+                console.error("Oturum kaydedilirken hata oluştu:", err);
+            }
+        }
+
+        function selectTag(btnElement) {
+            document.querySelectorAll(".tag-chip").forEach(el => el.classList.remove("selected"));
+            btnElement.classList.add("selected");
+            selectedTagId = parseInt(btnElement.getAttribute("data-tag-id"));
+        }
+
+        function toggleAddTagBox() {
+            const box = document.getElementById("addTagBox");
+            box.classList.toggle("d-none");
+            box.classList.toggle("d-flex");
+            if (!box.classList.contains("d-none")) {
+                document.getElementById("newTagNameInput").focus();
+            }
+        }
+
+        async function createNewTag() {
+            const input = document.getElementById("newTagNameInput");
+            const name = input.value.trim();
+            if (!name) return;
+
+            try {
+                const response = await fetch('/Home/AddTag', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    // Mevcut seçimi kaldır, yeni etiketi "+" butonunun hemen soluna ekle ve seçili yap
+                    document.querySelectorAll(".tag-chip").forEach(el => el.classList.remove("selected"));
+
+                    const newBtn = document.createElement("button");
+                    newBtn.type = "button";
+                    newBtn.className = "tag-chip selected";
+                    newBtn.setAttribute("data-tag-id", result.id);
+                    newBtn.textContent = "#" + result.name;
+                    newBtn.onclick = function () { selectTag(this); };
+
+                    const addBtn = document.getElementById("btnShowAddTag");
+                    document.getElementById("tagsContainer").insertBefore(newBtn, addBtn);
+
+                    selectedTagId = result.id;
+                    input.value = "";
+                    toggleAddTagBox();
+                }
+            } catch (err) {
+                console.error("Etiket eklenirken hata:", err);
+            }
+        }
+
+        // =========================================================
+        // 6. YARDIMCI GÖRÜNÜM FONKSİYONLARI
+        // =========================================================
+        function formatSeconds(totalSec) {
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            return String(mins).padStart(2, '0') + ":" + String(secs).padStart(2, '0');
+        }
+
+        function showOnlyButtons(visibleIds) {
+            const allIds = ["btnStart", "btnGiveUp", "btnSkipBreak", "btnPause", "btnResume", "btnSaveReset"];
+            allIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (visibleIds.includes(id)) {
+                    el.classList.remove("d-none");
+                } else {
+                    el.classList.add("d-none");
+                }
+            });
+        }
+
+        function showToast(msg) {
+            document.getElementById("statusToast").textContent = msg;
+        }
+
+        function clearToast() {
+            document.getElementById("statusToast").textContent = "";
+        }
+    </script>
+}

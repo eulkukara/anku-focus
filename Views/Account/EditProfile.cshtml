@@ -1,0 +1,69 @@
+@model AnkuFocus.Models.ViewModels.EditProfileViewModel
+@{
+    ViewData["Title"] = "Profili Düzenle";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7 col-lg-6">
+
+        <!-- Üst Geri Dönüş Butonu -->
+        <div class="mb-3">
+            <a asp-controller="Account" asp-action="Profile"
+               class="btn btn-sm px-3 py-2 fw-semibold"
+               style="background: rgba(28, 37, 65, 0.85); border: 1px solid var(--border-subtle); color: var(--text-secondary); border-radius: 12px;">
+                ← Profilime Dön
+            </a>
+        </div>
+
+        <!-- Cam Efektli Düzenleme Kartı -->
+        <div class="glass-card p-4 p-sm-5">
+            <h4 class="fw-bold mb-1" style="color: var(--text-primary);">Profilimi Düzenle</h4>
+            <p class="text-muted mb-4" style="font-size: 0.9rem;">Kişisel ve akademik bilgilerini güncelleyebilirsin.</p>
+
+            <!-- Başarılı güncelleme mesajı -->
+            @if (ViewBag.SuccessMessage != null)
+            {
+                <div class="alert mb-4 fw-semibold"
+                     style="background: rgba(16, 185, 129, 0.16); border: 1px solid #10B981; color: #34D399; border-radius: 12px;">
+                    @ViewBag.SuccessMessage
+                </div>
+            }
+
+            <form asp-controller="Account" asp-action="EditProfile" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="FullName" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="FullName" class="form-control form-control-dark" placeholder="Adınızı ve soyadınızı girin" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Department" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="Department" class="form-control form-control-dark" placeholder="Bölümünüzü girin" />
+                    <span asp-validation-for="Department" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="Email" class="form-control form-control-dark" placeholder="E-posta adresiniz" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="PhoneNumber" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="PhoneNumber" class="form-control form-control-dark" placeholder="Telefon numaranız (İsteğe bağlı)" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                </div>
+
+                <!-- Kenarları yuvarlatılmış dikdörtgen kaydetme butonu -->
+                <div class="d-grid">
+                    <button type="submit" class="btn-focus-action btn-action-save w-100">
+                        Bilgilerimi Güncelle
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>

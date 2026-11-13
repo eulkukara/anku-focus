@@ -7,8 +7,6 @@ using System.Threading.Tasks;
 
 namespace AnkuFocus.Controllers
 {
-    // Şu anlık sisteme giriş yapan herkes görebilir. 
-    // İleride rol sistemini eklediğimizde burayı [Authorize(Roles = "Admin")] olarak değiştireceğiz.
     [Authorize] 
     public class AdminController : Controller
     {
@@ -21,10 +19,8 @@ namespace AnkuFocus.Controllers
 
         public async Task<IActionResult> Index()
         {
-            // Veritabanındaki tüm kullanıcıları bir liste halinde çekiyoruz
             var users = await _userManager.Users.ToListAsync();
             
-            // Çektiğimiz bu listeyi arayüze (View) gönderiyoruz
             return View(users);
         }
     }

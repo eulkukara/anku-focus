@@ -3,12 +3,18 @@
 @inject SignInManager<User> SignInManager
 @inject UserManager<User> UserManager
 
+@{
+    // Aktif sayfayı tespit edip menüdeki ilgili linki parlak mavi (active) göstermek için
+    var currentController = ViewContext.RouteData.Values["Controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["Action"]?.ToString();
+}
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - anku_focus</title>
+    <title>@ViewData["Title"] - AnkuFocus</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -16,74 +22,76 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">anku_focus</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+        <!-- focus-navbar sınıfı: Sayaç çalışırken Odak Modu devreye girer ve üst menü hafifçe soluklaşır -->
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark focus-navbar mb-4">
+            <div class="container">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index" style="color: var(--accent-sky); letter-spacing: 0.3px;">
+                    <span>●</span> AnkuFocus
+                </a>
+                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Menüyü Aç">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                    </ul>
-
-                    <ul class="navbar-nav">
-                        @if (SignInManager.IsSignedIn(User))
-                        {
+                    @if (SignInManager.IsSignedIn(User))
+                    {
+                        <!-- GİRİŞ YAPMIŞ ÖĞRENCİ MENÜSÜ (4 ANA BÖLÜM) -->
+                        <ul class="navbar-nav mx-auto gap-1 gap-sm-2">
                             <li class="nav-item">
-                                <span class="nav-link text-dark font-weight-bold">Hoş geldin, @User.Identity?.Name!</span>
+                                <a class="nav-link nav-pill-link @(currentController == "Home" && currentAction == "Index" ? "active" : "")"
+                                   asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                             </li>
-                            
-                            <!-- Eklediğimiz Profilim Linki Başlangıcı -->
                             <li class="nav-item">
-                                <a class="nav-link text-primary fw-bold" asp-controller="Account" asp-action="Profile">Profilim</a>
+                                <!-- 5. Haftada aktif olacak pasif menü öğesi -->
+                                <a class="nav-link nav-pill-link" href="#" onclick="return false;" title="Yakında aktif olacak">Çalışma Odaları</a>
                             </li>
-                            <!-- Eklediğimiz Profilim Linki Bitişi -->
-
-
-                            <!-- Eklediğimiz Admin Paneli Linki Başlangıcı -->
                             <li class="nav-item">
-                                <a class="nav-link text-danger fw-bold" asp-controller="Admin" asp-action="Index">Admin Paneli</a>
+                                <!-- Gelecek haftalarda aktif olacak pasif menü öğesi -->
+                                <a class="nav-link nav-pill-link" href="#" onclick="return false;" title="Yakında aktif olacak">Takvim & To-Do</a>
                             </li>
-                            <!-- Eklediğimiz Admin Paneli Linki Bitişi -->
-
                             <li class="nav-item">
-                                <form class="form-inline" asp-controller="Account" asp-action="Logout" method="post">
-                                    <button type="submit" class="nav-link btn btn-link text-danger border-0">Çıkış Yap</button>
+                                <a class="nav-link nav-pill-link @(currentController == "Account" && currentAction == "Profile" ? "active" : "")"
+                                   asp-controller="Account" asp-action="Profile">Profilim</a>
+                            </li>
+                        </ul>
+
+                        <ul class="navbar-nav align-items-sm-center gap-2">
+                            <li class="nav-item">
+                                <form class="form-inline m-0" asp-controller="Account" asp-action="Logout" method="post">
+                                    <button type="submit" class="nav-link btn btn-link border-0 px-3 py-1" style="color: #F87171; font-size: 0.9rem;">Çıkış Yap</button>
                                 </form>
                             </li>
-                        }
-                        else
-                        {
+                        </ul>
+                    }
+                    else
+                    {
+                        <!-- GİRİŞ YAPMAMIŞ ZİYARETÇİ MENÜSÜ -->
+                        <ul class="navbar-nav ms-auto gap-2">
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
+                                <a class="nav-link nav-pill-link @(currentAction == "Register" ? "active" : "")" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Giriş Yap</a>
+                                <a class="nav-link nav-pill-link @(currentAction == "Login" ? "active" : "")" asp-controller="Account" asp-action="Login">Giriş Yap</a>
                             </li>
-                        }
-                    </ul>
+                        </ul>
+                    }
                 </div>
             </div>
         </nav>
     </header>
+
     <div class="container">
-        <main role="main" class="pb-3">
+        <main role="main" class="pb-4">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            © 2026 - anku_focus - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <footer class="footer text-muted" style="border-top: 1px solid rgba(58, 80, 107, 0.35);">
+        <div class="container text-center" style="font-size: 0.85rem;">
+            © 2026 - AnkuFocus
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

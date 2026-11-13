@@ -1,6 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore; // Veritabanı sorguları için
+using AnkuFocus.Data; // ApplicationDbContext için
 using AnkuFocus.Models;
 using AnkuFocus.Models.ViewModels;
 
@@ -10,11 +16,13 @@ namespace AnkuFocus.Controllers
     {
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
+        private readonly ApplicationDbContext _context; // Oturum ve istatistik verileri için eklendi
 
-        public AccountController(UserManager<User> userManager, SignInManager<User> signInManager)
+        public AccountController(UserManager<User> userManager, SignInManager<User> signInManager, ApplicationDbContext context)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _context = context;
         }
 
         [HttpGet]
@@ -89,16 +97,83 @@ namespace AnkuFocus.Controllers
             return RedirectToAction("Index", "Home");
         }
 
-        
+        // =========================================================
+        // 1. SOSYAL & İSTATİSTİKSEL PROFİL SAYFASI (GET)
+        // =========================================================
         [Authorize] 
         [HttpGet]
         public async Task<IActionResult> Profile()
         {
-            // Sisteme o an giriş yapmış olan kullanıcıyı buluyoruz
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return NotFound();
 
-            // Veritabanındaki dolu bilgileri, az önce oluşturduğumuz ViewModel'e aktarıyoruz
+            var today = DateTime.UtcNow.Date;
+            var yesterday = today.AddDays(-1);
+
+            // Günlük Seri (Streak) Güncellik Kontrolü:
+            // Eğer son 30 dk barajı geçilen tarih dünden bile eskiyse seri bozulmuş demektir -> 0'la
+            if (user.DailyStreak > 0 && user.LastStudyDate?.Date < yesterday)
+            {
+                user.DailyStreak = 0;
+                await _userManager.UpdateAsync(user);
+            }
+
+            // Kullanıcının tüm çalışma oturumlarını etiket isimleriyle birlikte çekiyoruz
+            var sessions = await _context.StudySessions
+                .Include(s => s.Tag)
+                .Where(s => s.UserId == user.Id)
+                .ToListAsync();
+
+            // 1. Odak Disiplini % Hesabı (Yalnızca Pomodoro oturumları üzerinden dakika ağırlıklı oran)
+            var pomodoroSessions = sessions.Where(s => s.SessionType == "Pomodoro" && s.PlannedSeconds > 0).ToList();
+            int focusScorePercent = 100; // Henüz Pomodoro yapmadıysa başlangıç disiplini %100 görünür
+            if (pomodoroSessions.Any())
+            {
+                double totalWorked = pomodoroSessions.Sum(s => s.DurationSeconds);
+                double totalPlanned = pomodoroSessions.Sum(s => s.PlannedSeconds);
+                focusScorePercent = (int)Math.Round((totalWorked / totalPlanned) * 100);
+                if (focusScorePercent > 100) focusScorePercent = 100;
+            }
+
+            // 2. Zaman Aralıkları (Bugün, Son 7 Gün, Son 30 Gün)
+            var weekStart = today.AddDays(-6);
+            var monthStart = today.AddDays(-29);
+
+            var dailySessions = sessions.Where(s => s.StartTime >= today).ToList();
+            var weeklySessions = sessions.Where(s => s.StartTime >= weekStart).ToList();
+            var monthlySessions = sessions.Where(s => s.StartTime >= monthStart).ToList();
+
+            // Etiket bazlı süre gruplama yardımcı fonksiyonu
+            List<TagStatItem> GroupByTag(List<StudySession> list) => list
+                .GroupBy(s => s.Tag?.Name ?? "Genel")
+                .Select(g => new TagStatItem
+                {
+                    TagName = g.Key,
+                    TotalSeconds = g.Sum(x => x.DurationSeconds)
+                })
+                .OrderByDescending(x => x.TotalSeconds)
+                .ToList();
+
+            // ViewBag üzerinden tüm istatistikleri Profile.cshtml sayfasına taşıyoruz
+            ViewBag.Username = user.UserName;
+            ViewBag.Role = user.Role;
+            ViewBag.DailyStreak = user.DailyStreak;
+            ViewBag.BestDailyStreak = user.BestDailyStreak;
+            ViewBag.FocusScore = focusScorePercent;
+
+            // Takipçi / Takip Edilen (Gelecek hafta Friendship aktifleşince otomatik güncellenecek)
+            ViewBag.FollowersCount = 0;
+            ViewBag.FollowingCount = 0;
+
+            // Günlük / Haftalık / Aylık toplam saniyeler ve etiket dağılımları
+            ViewBag.DailyTotalSeconds = dailySessions.Sum(s => s.DurationSeconds);
+            ViewBag.WeeklyTotalSeconds = weeklySessions.Sum(s => s.DurationSeconds);
+            ViewBag.MonthlyTotalSeconds = monthlySessions.Sum(s => s.DurationSeconds);
+
+            ViewBag.DailyTagStats = GroupByTag(dailySessions);
+            ViewBag.WeeklyTagStats = GroupByTag(weeklySessions);
+            ViewBag.MonthlyTagStats = GroupByTag(monthlySessions);
+
             var model = new EditProfileViewModel
             {
                 FullName = user.FullName,
@@ -107,38 +182,52 @@ namespace AnkuFocus.Controllers
                 PhoneNumber = user.PhoneNumber
             };
 
-            // İçini doldurduğumuz bu modeli arayüze (View) gönderiyoruz
+            return View(model);
+        }
+
+        // =========================================================
+        // 2. PROFİL BİLGİLERİNİ DÜZENLEME SAYFASI (GET & POST)
+        // =========================================================
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> EditProfile()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return NotFound();
+
+            var model = new EditProfileViewModel
+            {
+                FullName = user.FullName,
+                Department = user.Department,
+                Email = user.Email,
+                PhoneNumber = user.PhoneNumber
+            };
+
             return View(model);
         }
 
         [Authorize]
         [HttpPost]
-        public async Task<IActionResult> Profile(EditProfileViewModel model)
+        public async Task<IActionResult> EditProfile(EditProfileViewModel model)
         {
-            // Adım 1'de koyduğumuz zorunluluk kurallarından (Required vs.) geçip geçmediğini kontrol ediyoruz
             if (!ModelState.IsValid) return View(model);
 
-            // Yine giriş yapmış kullanıcıyı buluyoruz
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return NotFound();
 
-            // Formdan (model üzerinden) gelen yeni bilgileri veritabanındaki kullanıcının üstüne yazıyoruz
             user.FullName = model.FullName;
             user.Department = model.Department;
             user.Email = model.Email;
             user.PhoneNumber = model.PhoneNumber;
 
-            // Identity'nin UpdateAsync metodu ile değişiklikleri PostgreSQL veritabanına kaydediyoruz
             var result = await _userManager.UpdateAsync(user);
 
             if (result.Succeeded)
             {
-                // İşlem başarılıysa ekranda göstermek için bir başarı mesajı oluşturuyoruz
                 ViewBag.SuccessMessage = "Profil bilgileriniz başarıyla güncellendi!";
                 return View(model);
             }
 
-            // Eğer veritabanına kaydederken bir hata çıkarsa, bu hataları form ekranına basıyoruz
             foreach (var error in result.Errors)
             {
                 ModelState.AddModelError("", error.Description);
@@ -146,5 +235,20 @@ namespace AnkuFocus.Controllers
 
             return View(model);
         }
+
+        // Eski POST rotasını da geriye dönük uyumluluk için koruyoruz
+        [Authorize]
+        [HttpPost]
+        public async Task<IActionResult> Profile(EditProfileViewModel model)
+        {
+            return await EditProfile(model);
+        }
+    }
+
+    // Profil sayfasındaki etiket bazlı istatistikleri taşıyan yardımcı sınıf
+    public class TagStatItem
+    {
+        public string TagName { get; set; } = "";
+        public int TotalSeconds { get; set; }
     }
 }

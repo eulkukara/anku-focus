@@ -3,48 +3,66 @@
     ViewData["Title"] = "Yönetici Paneli";
 }
 
-<div class="container mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-shield-lock"></i> Yönetici (Admin) Paneli</h2>
-        <span class="badge bg-danger fs-6">Sistemdeki Öğrenci Sayısı: @Model.Count()</span>
+<div class="container mt-4">
+    <!-- Üst Geri Dönüş Linki -->
+    <div class="mb-3">
+        <a asp-controller="Account" asp-action="Profile"
+           class="btn btn-sm px-3 py-2 fw-semibold"
+           style="background: rgba(28, 37, 65, 0.85); border: 1px solid var(--border-subtle); color: var(--text-secondary); border-radius: 12px;">
+            ← Profilime Dön
+        </a>
     </div>
 
-    <div class="card shadow-sm border-0 rounded-3">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover table-striped align-middle mb-0">
-                    <thead class="table-dark">
-                        <tr>
-                            <th class="ps-4">Ad Soyad</th>
-                            <th>Bölüm</th>
-                            <th>E-posta</th>
-                            <th>Kayıtlı Telefon</th>
-                            <th class="text-end pe-4">İşlemler</th>
+    <!-- Başlık ve Toplam Öğrenci Rozeti -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+        <h3 class="fw-bold mb-0" style="color: var(--text-primary);">Yönetici (Admin) Paneli</h3>
+        <span class="badge px-3 py-2"
+              style="background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.5); color: #FCA5A5; border-radius: 12px; font-size: 0.9rem;">
+            Sistemdeki Öğrenci Sayısı: @Model.Count()
+        </span>
+    </div>
+
+    <!-- Koyu Lacivert Cam Kart İçinde Kullanıcı Listesi -->
+    <div class="glass-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent; --bs-table-hover-bg: rgba(56, 189, 248, 0.08);">
+                <thead style="background: rgba(11, 19, 43, 0.75); border-bottom: 1px solid var(--border-subtle);">
+                    <tr>
+                        <th class="ps-4 py-3" style="color: var(--text-secondary); font-weight: 600;">Ad Soyad</th>
+                        <th class="py-3" style="color: var(--text-secondary); font-weight: 600;">Bölüm</th>
+                        <th class="py-3" style="color: var(--text-secondary); font-weight: 600;">E-posta</th>
+                        <th class="py-3" style="color: var(--text-secondary); font-weight: 600;">Kayıtlı Telefon</th>
+                        <th class="text-end pe-4 py-3" style="color: var(--text-secondary); font-weight: 600;">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model)
+                    {
+                        <tr style="border-bottom: 1px solid rgba(58, 80, 107, 0.35);">
+                            <td class="ps-4 py-3 fw-bold" style="color: var(--accent-sky);">
+                                @(string.IsNullOrEmpty(user.FullName) ? "Belirtilmemiş" : user.FullName)
+                            </td>
+                            <td class="py-3" style="color: var(--text-primary);">
+                                @(string.IsNullOrEmpty(user.Department) ? "Belirtilmemiş" : user.Department)
+                            </td>
+                            <td class="py-3 text-muted">@user.Email</td>
+                            <td class="py-3 text-muted">
+                                @(string.IsNullOrEmpty(user.PhoneNumber) ? "-" : user.PhoneNumber)
+                            </td>
+                            <td class="text-end pe-4 py-3">
+                                <button type="button" class="btn btn-sm me-2 px-3"
+                                        style="background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.5); color: #93C5FD; border-radius: 10px;">
+                                    Düzenle
+                                </button>
+                                <button type="button" class="btn btn-sm px-3"
+                                        style="background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.5); color: #FCA5A5; border-radius: 10px;">
+                                    Sil
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var user in Model)
-                        {
-                            <tr>
-                                <td class="ps-4 fw-bold text-primary">
-                                    @(string.IsNullOrEmpty(user.FullName) ? "Belirtilmemiş" : user.FullName)
-                                </td>
-                                <td>
-                                    @(string.IsNullOrEmpty(user.Department) ? "Belirtilmemiş" : user.Department)
-                                </td>
-                                <td>@user.Email</td>
-                                <td>
-                                    @(string.IsNullOrEmpty(user.PhoneNumber) ? "-" : user.PhoneNumber)
-                                </td>
-                                <td class="text-end pe-4">
-                                    <button class="btn btn-sm btn-outline-primary me-2">Düzenle</button>
-                                    <button class="btn btn-sm btn-outline-danger">Sil</button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>

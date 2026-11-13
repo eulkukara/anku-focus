@@ -4,41 +4,44 @@
     ViewData["Title"] = "Giriş Yap";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-5">
-        <div class="card shadow-sm">
-            <div class="card-header bg-success text-white">
-                <h4 class="mb-0">Giriş Yap</h4>
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="glass-card p-4 p-sm-5">
+            <!-- Başlık Bölümü -->
+            <div class="text-center mb-4">
+                <h3 class="fw-bold mb-1" style="color: var(--text-primary);">Tekrar Hoş Geldin</h3>
+                <p class="text-muted mb-0" style="font-size: 0.9rem;">Odak oturumlarına kaldığın yerden devam et.</p>
             </div>
-            <div class="card-body">
-                <form asp-action="Login" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="UsernameOrEmail" class="form-label"></label>
-                        <input asp-for="UsernameOrEmail" class="form-control" />
-                        <span asp-validation-for="UsernameOrEmail" class="text-danger"></span>
-                    </div>
+            <form asp-action="Login" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="UsernameOrEmail" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="UsernameOrEmail" class="form-control form-control-dark" placeholder="Kullanıcı adı veya e-posta" />
+                    <span asp-validation-for="UsernameOrEmail" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3 form-check">
-                        <input asp-for="RememberMe" class="form-check-input" />
-                        <label asp-for="RememberMe" class="form-check-label"></label>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="Password" class="form-control form-control-dark" placeholder="••••••••" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
 
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-success">Giriş Yap</button>
-                    </div>
-                </form>
-            </div>
-            <div class="card-footer text-center">
-                <small>Hesabınız yok mu? <a asp-action="Register">Kayıt Ol</a></small>
-            </div>
+                <div class="mb-4 form-check">
+                    <input asp-for="RememberMe" class="form-check-input" style="background-color: rgba(11, 19, 43, 0.8); border-color: var(--border-subtle);" />
+                    <label asp-for="RememberMe" class="form-check-label text-muted"></label>
+                </div>
+
+                <!-- Kenarları yuvarlatılmış dikdörtgen giriş butonu -->
+                <div class="d-grid mb-4">
+                    <button type="submit" class="btn-focus-action btn-action-start w-100">Giriş Yap</button>
+                </div>
+
+                <div class="text-center pt-3" style="border-top: 1px solid rgba(58, 80, 107, 0.4);">
+                    <small class="text-muted">Hesabın yok mu? <a asp-action="Register" class="fw-semibold text-decoration-none" style="color: var(--accent-sky);">Kayıt Ol</a></small>
+                </div>
+            </form>
         </div>
     </div>
 </div>

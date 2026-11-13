@@ -1,55 +1,274 @@
 @model AnkuFocus.Models.ViewModels.EditProfileViewModel
+@using AnkuFocus.Controllers
 @{
-    ViewData["Title"] = "Profil Düzenleme";
+    ViewData["Title"] = "Profilim";
+
+    string username = ViewBag.Username ?? "";
+    string role = ViewBag.Role ?? "Student";
+    int dailyStreak = ViewBag.DailyStreak != null ? (int)ViewBag.DailyStreak : 0;
+    int bestStreak = ViewBag.BestDailyStreak != null ? (int)ViewBag.BestDailyStreak : 0;
+    int focusScore = ViewBag.FocusScore != null ? (int)ViewBag.FocusScore : 100;
+
+    int followersCount = ViewBag.FollowersCount != null ? (int)ViewBag.FollowersCount : 0;
+    int followingCount = ViewBag.FollowingCount != null ? (int)ViewBag.FollowingCount : 0;
+
+    int dailyTotal = ViewBag.DailyTotalSeconds != null ? (int)ViewBag.DailyTotalSeconds : 0;
+    int weeklyTotal = ViewBag.WeeklyTotalSeconds != null ? (int)ViewBag.WeeklyTotalSeconds : 0;
+    int monthlyTotal = ViewBag.MonthlyTotalSeconds != null ? (int)ViewBag.MonthlyTotalSeconds : 0;
+
+    var dailyTags = ViewBag.DailyTagStats as List<TagStatItem> ?? new List<TagStatItem>();
+    var weeklyTags = ViewBag.WeeklyTagStats as List<TagStatItem> ?? new List<TagStatItem>();
+    var monthlyTags = ViewBag.MonthlyTagStats as List<TagStatItem> ?? new List<TagStatItem>();
+
+    // Baş harf avatarı için
+    string displayName = !string.IsNullOrWhiteSpace(Model.FullName) ? Model.FullName : username;
+    string avatarInitial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Substring(0, 1).ToUpper() : "U";
+
+    // Saniyeyi okunabilir "X sa Y dk Z sn" formatına çeviren yerel yardımcı fonksiyon
+    string FormatDuration(int totalSeconds)
+    {
+        if (totalSeconds <= 0) return "0 dk";
+        int hours = totalSeconds / 3600;
+        int minutes = (totalSeconds % 3600) / 60;
+        int seconds = totalSeconds % 60;
+
+        if (hours > 0) return $"{hours} sa {minutes} dk";
+        if (minutes > 0 && seconds > 0) return $"{minutes} dk {seconds} sn";
+        if (minutes > 0) return $"{minutes} dk";
+        return $"{seconds} sn";
+    }
 }
 
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0"><i class="bi bi-person-lines-fill"></i> Profilimi Düzenle</h4>
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+
+        <!-- 1. ÜST BÖLÜM: KULLANICI BİLGİLERİ, TAKİPÇİLER VE YÖNETİM BUTONLARI (Kutusuz geniş yerleşim) -->
+        <div class="px-1 pt-2 pb-4 mb-4" style="border-bottom: 1px solid rgba(51, 65, 85, 0.55);">
+            <div class="d-flex flex-column flex-md-row align-items-center align-items-md-start justify-content-between gap-3">
+                
+                <!-- Sol: Avatar ve Kişisel Bilgiler -->
+                <div class="d-flex flex-column flex-sm-row align-items-center text-center text-sm-start gap-3">
+                    <div class="d-flex align-items-center justify-content-center fw-bold"
+                         style="width: 80px; height: 80px; border-radius: 22px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-sky)); font-size: 2.1rem; color: #fff; box-shadow: 0 8px 20px rgba(75, 121, 161, 0.25);">
+                        @avatarInitial
+                    </div>
+
+                    <div>
+                        <div class="d-flex align-items-center justify-content-center justify-content-sm-start gap-2">
+                            <h3 class="mb-0 fw-bold" style="color: var(--text-primary);">@displayName</h3>
+                            @if (role == "Admin")
+                            {
+                                <span class="badge" style="background: rgba(200, 90, 90, 0.2); color: #FCA5A5; border: 1px solid var(--accent-red); border-radius: 8px;">Admin</span>
+                            }
+                        </div>
+                        <div class="text-muted mb-1">@@@username</div>
+                        @if (!string.IsNullOrWhiteSpace(Model.Department))
+                        {
+                            <div style="font-size: 0.92rem; color: var(--accent-sky);">@Model.Department</div>
+                        }
+                    </div>
                 </div>
-                <div class="card-body">
-                    <!-- Başarılı güncelleme mesajı burada gösterilecek -->
-                    @if (ViewBag.SuccessMessage != null)
-                    {
-                        <div class="alert alert-success fw-bold">@ViewBag.SuccessMessage</div>
-                    }
 
-                    <form asp-action="Profile" method="post">
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <!-- Sağ: Profili Düzenle & Admin Paneli Butonları (Alt alta hizalı) -->
+                <div class="d-flex flex-column align-items-stretch gap-2" style="min-width: 155px;">
+                    <a asp-controller="Account" asp-action="EditProfile"
+                       class="btn px-3 py-2 fw-semibold text-center"
+                       style="background: rgba(51, 65, 85, 0.55); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 14px; font-size: 0.9rem;">
+                        Profili Düzenle
+                    </a>
 
-                        <div class="mb-3">
-                            <label asp-for="FullName" class="form-label fw-bold"></label>
-                            <input asp-for="FullName" class="form-control" placeholder="Adınızı ve soyadınızı girin" />
-                            <span asp-validation-for="FullName" class="text-danger"></span>
-                        </div>
+                    <a asp-controller="Admin" asp-action="Index"
+                       class="btn px-3 py-2 fw-semibold text-center"
+                       style="background: rgba(200, 90, 90, 0.18); border: 1px solid rgba(200, 90, 90, 0.5); color: #FCA5A5; border-radius: 14px; font-size: 0.9rem;">
+                        Admin Paneli
+                    </a>
+                </div>
+            </div>
 
-                        <div class="mb-3">
-                            <label asp-for="Department" class="form-label fw-bold"></label>
-                            <input asp-for="Department" class="form-control" placeholder="Bölümünüzü girin" />
-                            <span asp-validation-for="Department" class="text-danger"></span>
-                        </div>
-
-                        <div class="mb-3">
-                            <label asp-for="Email" class="form-label fw-bold"></label>
-                            <input asp-for="Email" class="form-control" placeholder="E-posta adresiniz" />
-                            <span asp-validation-for="Email" class="text-danger"></span>
-                        </div>
-
-                        <div class="mb-4">
-                            <label asp-for="PhoneNumber" class="form-label fw-bold"></label>
-                            <input asp-for="PhoneNumber" class="form-control" placeholder="Telefon numaranız (İsteğe bağlı)" />
-                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-                        </div>
-
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-success btn-lg">Bilgilerimi Güncelle</button>
-                        </div>
-                    </form>
+            <!-- Sosyal Takipçi / Takip Edilen Bilgisi (Kutusuz sade görünüm) -->
+            <div class="d-flex justify-content-center justify-content-sm-start gap-4 mt-4">
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fw-bold fs-5" style="color: var(--text-primary);">@followersCount</span>
+                    <span class="text-muted" style="font-size: 0.9rem;">Takipçi</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fw-bold fs-5" style="color: var(--text-primary);">@followingCount</span>
+                    <span class="text-muted" style="font-size: 0.9rem;">Takip Edilen</span>
                 </div>
             </div>
         </div>
+
+        <!-- 2. MOTİVASYON & DİSİPLİN KARTLARI (GÜNLÜK SERİ & ODAK DİSİPLİNİ %) -->
+        <div class="row g-3 mb-4">
+            <!-- Günlük Seri Kartı -->
+            <div class="col-md-6">
+                <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted fw-semibold" style="font-size: 0.9rem;">GÜNLÜK ÇALIŞMA SERİSİ</span>
+                        <span style="font-size: 1.4rem;">🔥</span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-2 my-1">
+                        <span class="fw-bold" style="font-size: 2.4rem; color: var(--accent-sky);">@dailyStreak</span>
+                        <span class="text-muted">Gün</span>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.82rem;">
+                        En iyi rekor: <strong style="color: var(--text-primary);">@bestStreak gün</strong> (Günlük hedef: 30 dk)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Odak Disiplini % Kartı -->
+            <div class="col-md-6">
+                <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted fw-semibold" style="font-size: 0.9rem;">POMODORO ODAK DİSİPLİNİ</span>
+                        <span style="font-size: 1.4rem;">🎯</span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-2 my-1">
+                        <span class="fw-bold" style="font-size: 2.4rem; color: var(--accent-emerald);">%@focusScore</span>
+                    </div>
+                    <!-- İnce Disiplin İlerleme Çubuğu -->
+                    <div class="progress mt-1" style="height: 8px; background: rgba(11, 19, 43, 0.7); border-radius: 10px;">
+                        <div class="progress-bar" role="progressbar"
+                             style="width: @(focusScore)%; background: linear-gradient(90deg, var(--accent-blue), var(--accent-emerald)); border-radius: 10px;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. GÜNLÜK / HAFTALIK / AYLIK ÇALIŞMA İSTATİSTİKLERİ -->
+        <div class="glass-card p-4">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 mb-4">
+                <h5 class="mb-0 fw-bold">Çalışma İstatistikleri</h5>
+
+                <!-- Zaman Aralığı Seçici (Günlük | Haftalık | Aylık) -->
+                <div class="segmented-control">
+                    <button type="button" class="segment-btn active" id="tabDaily" onclick="switchStatTab('daily')">Günlük</button>
+                    <button type="button" class="segment-btn" id="tabWeekly" onclick="switchStatTab('weekly')">Haftalık</button>
+                    <button type="button" class="segment-btn" id="tabMonthly" onclick="switchStatTab('monthly')">Aylık</button>
+                </div>
+            </div>
+
+            <!-- A) GÜNLÜK PANEL -->
+            <div id="panelDaily" class="stat-panel">
+                <div class="p-3 mb-3 text-center" style="background: rgba(11, 19, 43, 0.55); border-radius: 14px; border: 1px solid rgba(58, 80, 107, 0.4);">
+                    <div class="text-muted" style="font-size: 0.85rem;">Bugün Toplam Odaklanma</div>
+                    <div class="fw-bold fs-3 mt-1" style="color: var(--accent-sky);">@FormatDuration(dailyTotal)</div>
+                </div>
+                @if (dailyTags.Any())
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var item in dailyTags)
+                        {
+                            int percent = dailyTotal > 0 ? (int)Math.Round((double)item.TotalSeconds / dailyTotal * 100) : 0;
+                            <div class="p-3" style="background: rgba(11, 19, 43, 0.4); border-radius: 12px;">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="fw-semibold" style="color: var(--text-primary);">#@item.TagName</span>
+                                    <span style="color: var(--accent-sky); font-weight: 600;">@FormatDuration(item.TotalSeconds) (%@percent)</span>
+                                </div>
+                                <div class="progress" style="height: 6px; background: rgba(28, 37, 65, 0.9); border-radius: 8px;">
+                                    <div class="progress-bar" style="width: @(percent)%; background: var(--accent-sky);"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center my-3">Bugün henüz kayıtlı bir çalışma oturumu yok.</p>
+                }
+            </div>
+
+            <!-- B) HAFTALIK PANEL -->
+            <div id="panelWeekly" class="stat-panel d-none">
+                <div class="p-3 mb-3 text-center" style="background: rgba(11, 19, 43, 0.55); border-radius: 14px; border: 1px solid rgba(58, 80, 107, 0.4);">
+                    <div class="text-muted" style="font-size: 0.85rem;">Son 7 Gün Toplam Odaklanma</div>
+                    <div class="fw-bold fs-3 mt-1" style="color: var(--accent-sky);">@FormatDuration(weeklyTotal)</div>
+                </div>
+                @if (weeklyTags.Any())
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var item in weeklyTags)
+                        {
+                            int percent = weeklyTotal > 0 ? (int)Math.Round((double)item.TotalSeconds / weeklyTotal * 100) : 0;
+                            <div class="p-3" style="background: rgba(11, 19, 43, 0.4); border-radius: 12px;">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="fw-semibold" style="color: var(--text-primary);">#@item.TagName</span>
+                                    <span style="color: var(--accent-sky); font-weight: 600;">@FormatDuration(item.TotalSeconds) (%@percent)</span>
+                                </div>
+                                <div class="progress" style="height: 6px; background: rgba(28, 37, 65, 0.9); border-radius: 8px;">
+                                    <div class="progress-bar" style="width: @(percent)%; background: var(--accent-sky);"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center my-3">Son 7 günde kayıtlı çalışma oturumu bulunmuyor.</p>
+                }
+            </div>
+
+            <!-- C) AYLIK PANEL -->
+            <div id="panelMonthly" class="stat-panel d-none">
+                <div class="p-3 mb-3 text-center" style="background: rgba(11, 19, 43, 0.55); border-radius: 14px; border: 1px solid rgba(58, 80, 107, 0.4);">
+                    <div class="text-muted" style="font-size: 0.85rem;">Son 30 Gün Toplam Odaklanma</div>
+                    <div class="fw-bold fs-3 mt-1" style="color: var(--accent-sky);">@FormatDuration(monthlyTotal)</div>
+                </div>
+                @if (monthlyTags.Any())
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var item in monthlyTags)
+                        {
+                            int percent = monthlyTotal > 0 ? (int)Math.Round((double)item.TotalSeconds / monthlyTotal * 100) : 0;
+                            <div class="p-3" style="background: rgba(11, 19, 43, 0.4); border-radius: 12px;">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="fw-semibold" style="color: var(--text-primary);">#@item.TagName</span>
+                                    <span style="color: var(--accent-sky); font-weight: 600;">@FormatDuration(item.TotalSeconds) (%@percent)</span>
+                                </div>
+                                <div class="progress" style="height: 6px; background: rgba(28, 37, 65, 0.9); border-radius: 8px;">
+                                    <div class="progress-bar" style="width: @(percent)%; background: var(--accent-sky);"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center my-3">Son 30 günde kayıtlı çalışma oturumu bulunmuyor.</p>
+                }
+            </div>
+        </div>
+
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Günlük / Haftalık / Aylık istatistik sekmeleri arasında geçiş yapar
+        function switchStatTab(period) {
+            // Tüm sekme butonlarını sıfırla
+            document.getElementById("tabDaily").classList.remove("active");
+            document.getElementById("tabWeekly").classList.remove("active");
+            document.getElementById("tabMonthly").classList.remove("active");
+
+            // Tüm panelleri gizle
+            document.getElementById("panelDaily").classList.add("d-none");
+            document.getElementById("panelWeekly").classList.add("d-none");
+            document.getElementById("panelMonthly").classList.add("d-none");
+
+            // Seçilen sekmeyi ve paneli aktif yap
+            if (period === 'daily') {
+                document.getElementById("tabDaily").classList.add("active");
+                document.getElementById("panelDaily").classList.remove("d-none");
+            } else if (period === 'weekly') {
+                document.getElementById("tabWeekly").classList.add("active");
+                document.getElementById("panelWeekly").classList.remove("d-none");
+            } else {
+                document.getElementById("tabMonthly").classList.add("active");
+                document.getElementById("panelMonthly").classList.remove("d-none");
+            }
+        }
+    </script>
+}

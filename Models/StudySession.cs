@@ -1,3 +1,4 @@
+using System; // DateTime kullanımı için
 using System.ComponentModel.DataAnnotations;
 
 namespace AnkuFocus.Models
@@ -22,5 +23,17 @@ namespace AnkuFocus.Models
         public DateTime StartTime { get; set; } = DateTime.UtcNow;
         
         public DateTime? EndTime { get; set; }
+
+        // --- 4. HAFTA EKLENTİLERİ: SANİYE BAZLI KAYIT VE DİSİPLİN HESAPLAMASI ---
+
+        // Oturumun türünü tutar: "Pomodoro" veya "Timer"
+        [StringLength(20)]
+        public string SessionType { get; set; } = "Pomodoro";
+
+        // Gerçekte çalışılan net süreyi saniye cinsinden tutar (Dakika + saniye hassasiyeti için)
+        public int DurationSeconds { get; set; }
+
+        // Pomodoro modunda hedeflenen süreyi saniye cinsinden tutar (Disiplin % hesabı için; serbest Timer'da 0 olur)
+        public int PlannedSeconds { get; set; } = 0;
     }
 }

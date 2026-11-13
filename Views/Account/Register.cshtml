@@ -4,60 +4,65 @@
     ViewData["Title"] = "Kayıt Ol";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white">
-                <h4 class="mb-0">Kayıt Ol</h4>
+<div class="row justify-content-center mt-4 mb-5">
+    <div class="col-md-7 col-lg-6">
+        <div class="glass-card p-4 p-sm-5">
+            <!-- Başlık Bölümü -->
+            <div class="text-center mb-4">
+                <h3 class="fw-bold mb-1" style="color: var(--text-primary);">Aramıza Katıl</h3>
+                <p class="text-muted mb-0" style="font-size: 0.9rem;">Odaklanma alışkanlığını oluşturmaya bugün başla.</p>
             </div>
-            <div class="card-body">
-                <form asp-action="Register" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="Username" class="form-label"></label>
-                        <input asp-for="Username" class="form-control" />
-                        <span asp-validation-for="Username" class="text-danger"></span>
-                    </div>
+            <form asp-action="Register" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Username" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="Username" class="form-control form-control-dark" placeholder="Kullanıcı adın" />
+                    <span asp-validation-for="Username" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="FullName" class="form-label"></label>
-                        <input asp-for="FullName" class="form-control" />
-                        <span asp-validation-for="FullName" class="text-danger"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                    <input asp-for="Email" class="form-control form-control-dark" placeholder="ornek@ankara.edu.tr" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Department" class="form-label"></label>
-                        <input asp-for="Department" class="form-control" />
-                        <span asp-validation-for="Department" class="text-danger"></span>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label asp-for="FullName" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                        <input asp-for="FullName" class="form-control form-control-dark" placeholder="Adın Soyadın" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
                     </div>
+                    <div class="col-sm-6">
+                        <label asp-for="Department" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                        <input asp-for="Department" class="form-control form-control-dark" placeholder="Bölümün" />
+                        <span asp-validation-for="Department" class="text-danger small"></span>
+                    </div>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <label asp-for="Password" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                        <input asp-for="Password" class="form-control form-control-dark" placeholder="••••••••" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
+                    <div class="col-sm-6">
+                        <label asp-for="ConfirmPassword" class="form-label fw-semibold" style="color: var(--text-secondary);"></label>
+                        <input asp-for="ConfirmPassword" class="form-control form-control-dark" placeholder="••••••••" />
+                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                    </div>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="ConfirmPassword" class="form-label"></label>
-                        <input asp-for="ConfirmPassword" class="form-control" />
-                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
-                    </div>
+                <!-- Kenarları yuvarlatılmış dikdörtgen kayıt butonu -->
+                <div class="d-grid mb-4">
+                    <button type="submit" class="btn-focus-action btn-action-start w-100">Kayıt Ol</button>
+                </div>
 
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary">Kayıt Ol</button>
-                    </div>
-                </form>
-            </div>
-            <div class="card-footer text-center">
-                <small>Zaten hesabınız var mı? <a asp-action="Login">Giriş Yap</a></small>
-            </div>
+                <div class="text-center pt-3" style="border-top: 1px solid rgba(58, 80, 107, 0.4);">
+                    <small class="text-muted">Zaten hesabın var mı? <a asp-action="Login" class="fw-semibold text-decoration-none" style="color: var(--accent-sky);">Giriş Yap</a></small>
+                </div>
+            </form>
         </div>
     </div>
 </div>
