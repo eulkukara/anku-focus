@@ -1,0 +1,198 @@
+@model IEnumerable<AnkuFocus.Models.StudyRoom>
+@{
+    ViewData["Title"] = "Çalışma Odaları";
+    var myPrivateRooms = ViewBag.MyPrivateRooms as List<AnkuFocus.Models.StudyRoom> ?? new List<AnkuFocus.Models.StudyRoom>();
+    string selectedType = ViewBag.SelectedRoomType as string ?? "All";
+    int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
+    bool isAdmin = ViewBag.IsAdmin != null && (bool)ViewBag.IsAdmin;
+}
+
+<div class="container py-4">
+    <!-- Üst Başlık ve Yeni Oda Butonu -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1" style="color: #F8FAFC;">Çalışma Odaları</h2>
+            <p class="mb-0" style="color: #94A3B8;">
+                Kampüs genel odalarına katıl veya arkadaş grubunla kendi özel çalışma odanı kur.
+            </p>
+        </div>
+        <a asp-action="Create" class="btn-focus-action btn-action-start text-decoration-none px-4 py-2">
+            + Yeni Oda Oluştur
+        </a>
+    </div>
+
+    <!-- Bildirim Mesajları (TempData) -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success border-0 mb-4" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border-radius: 14px;">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger border-0 mb-4" style="background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border-radius: 14px;">
+            @TempData["ErrorMessage"]
+        </div>
+    }
+
+    <!-- Davet Kodu ile Katılma ve Mod Filtreleme Barı -->
+    <div class="glass-card p-4 mb-4">
+        <div class="row g-3 align-items-center justify-content-between">
+            <!-- Davet Kodu Formu -->
+            <div class="col-lg-6">
+                <form asp-action="JoinByCode" method="post" class="d-flex gap-2">
+                    <input type="text"
+                           name="inviteCode"
+                           class="form-control form-control-dark"
+                           placeholder="Özel oda davet kodunu girin (Örn: A1B2C3)"
+                           maxlength="20"
+                           required />
+                    <button type="submit" class="btn-focus-action btn-action-save px-4 text-nowrap">
+                        Koda Katıl
+                    </button>
+                </form>
+            </div>
+
+            <!-- Pomodoro / Timer Filtresi -->
+            <div class="col-lg-5 d-flex justify-content-lg-end gap-2 flex-wrap">
+                <a asp-action="Index"
+                   class="btn btn-sm px-3 py-2 text-decoration-none"
+                   style="border-radius: 12px; @(selectedType == "All" ? "background: #38BDF8; color: #0B132B; font-weight: 600;" : "background: rgba(255,255,255,0.06); color: #CBD5E1;")">
+                    Tümü
+                </a>
+                <a asp-action="Index" asp-route-roomType="Pomodoro"
+                   class="btn btn-sm px-3 py-2 text-decoration-none"
+                   style="border-radius: 12px; @(selectedType == "Pomodoro" ? "background: #38BDF8; color: #0B132B; font-weight: 600;" : "background: rgba(255,255,255,0.06); color: #CBD5E1;")">
+                    Pomodoro Odaları
+                </a>
+                <a asp-action="Index" asp-route-roomType="Timer"
+                   class="btn btn-sm px-3 py-2 text-decoration-none"
+                   style="border-radius: 12px; @(selectedType == "Timer" ? "background: #38BDF8; color: #0B132B; font-weight: 600;" : "background: rgba(255,255,255,0.06); color: #CBD5E1;")">
+                    Serbest Timer
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kullanıcının Kendi Özel Odaları -->
+    @if (myPrivateRooms.Any())
+    {
+        <div class="mb-5">
+            <h5 class="fw-semibold mb-3" style="color: #38BDF8;">Özel Odalarım</h5>
+            <div class="row g-4">
+                @foreach (var room in myPrivateRooms)
+                {
+                    <div class="col-md-6 col-lg-4">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between"
+                             style="border: 1px solid rgba(56, 189, 248, 0.35);">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge px-2 py-1" style="background: rgba(168, 85, 247, 0.2); color: #D8B4FE; border-radius: 8px;">
+                                        Özel Oda
+                                    </span>
+                                    <span class="badge px-2 py-1" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border-radius: 8px;">
+                                        @room.RoomType
+                                    </span>
+                                </div>
+
+                                <h5 class="fw-bold mb-2" style="color: #F8FAFC;">@room.Name</h5>
+                                <p class="small mb-3" style="color: #94A3B8;">
+                                    @(string.IsNullOrWhiteSpace(room.Description) ? "Açıklama eklenmemiş." : room.Description)
+                                </p>
+
+                                <div class="small mb-3 p-2" style="background: rgba(11, 19, 43, 0.6); border-radius: 10px; color: #CBD5E1;">
+                                    Davet Kodu: <strong style="color: #38BDF8; letter-spacing: 1px;">@room.InviteCode</strong>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="small mb-3" style="color: #94A3B8;">
+                                    Kapasite: @room.MaxParticipants kişi
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <a asp-action="Details"
+                                       asp-route-id="@room.Id"
+                                       asp-route-code="@room.InviteCode"
+                                       class="btn-focus-action btn-action-start text-decoration-none text-center flex-grow-1 py-2">
+                                        Odaya Gir
+                                    </a>
+                                    <form asp-action="Delete" asp-route-id="@room.Id" method="post"
+                                          onsubmit="return confirm('Bu özel odayı silmek istediğinize emin misiniz?');">
+                                        <button type="submit" class="btn btn-sm px-3 py-2 h-100"
+                                                style="background: rgba(239, 68, 68, 0.18); color: #FCA5A5; border-radius: 14px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                                            Sil
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Genel Kampüs Odaları -->
+    <div>
+        <h5 class="fw-semibold mb-3" style="color: #F8FAFC;">Genel Kampüs Odaları</h5>
+
+        @if (!Model.Any())
+        {
+            <div class="glass-card p-5 text-center">
+                <p class="mb-0" style="color: #94A3B8;">Seçili filtreye uygun genel çalışma odası bulunamadı.</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4">
+                @foreach (var room in Model)
+                {
+                    var canDelete = room.CreatorId == currentUserId || isAdmin;
+                    <div class="col-md-6 col-lg-4">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border-radius: 8px;">
+                                        Herkese Açık
+                                    </span>
+                                    <span class="badge px-2 py-1" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border-radius: 8px;">
+                                        @room.RoomType
+                                    </span>
+                                </div>
+
+                                <h5 class="fw-bold mb-2" style="color: #F8FAFC;">@room.Name</h5>
+                                <p class="small mb-3" style="color: #94A3B8;">
+                                    @(string.IsNullOrWhiteSpace(room.Description) ? "Açıklama eklenmemiş." : room.Description)
+                                </p>
+                            </div>
+
+                            <div>
+                                <div class="d-flex justify-content-between small mb-3" style="color: #94A3B8;">
+                                    <span>Kapasite: @room.MaxParticipants kişi</span>
+                                    <span>Kurucu: @(!string.IsNullOrWhiteSpace(room.Creator?.FullName) ? room.Creator.FullName : room.Creator?.UserName)</span>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <a asp-action="Details"
+                                       asp-route-id="@room.Id"
+                                       class="btn-focus-action btn-action-start text-decoration-none text-center flex-grow-1 py-2">
+                                        Odaya Katıl
+                                    </a>
+                                    @if (canDelete)
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@room.Id" method="post"
+                                              onsubmit="return confirm('Bu odayı silmek istediğinize emin misiniz?');">
+                                            <button type="submit" class="btn btn-sm px-3 py-2 h-100"
+                                                    style="background: rgba(239, 68, 68, 0.18); color: #FCA5A5; border-radius: 14px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                                                Sil
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

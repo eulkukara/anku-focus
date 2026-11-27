@@ -1,0 +1,501 @@
+@model IEnumerable<AnkuFocus.Models.Friendship>
+@{
+    ViewData["Title"] = "Arkadaşlar";
+    var incomingRequests = ViewBag.IncomingRequests as List<AnkuFocus.Models.Friendship> ?? new List<AnkuFocus.Models.Friendship>();
+    var outgoingRequests = ViewBag.OutgoingRequests as List<AnkuFocus.Models.Friendship> ?? new List<AnkuFocus.Models.Friendship>();
+    var blockedUsers = ViewBag.BlockedUsers as List<AnkuFocus.Models.Friendship> ?? new List<AnkuFocus.Models.Friendship>();
+    var searchResults = ViewBag.SearchResults as List<AnkuFocus.Models.User> ?? new List<AnkuFocus.Models.User>();
+    string searchQuery = ViewBag.SearchQuery as string ?? "";
+    int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
+    int totalRequests = incomingRequests.Count + outgoingRequests.Count;
+}
+
+<div class="container py-4">
+    <!-- Sade Üst Başlık -->
+    <div class="mb-4">
+        <h2 class="fw-bold mb-1" style="color: #F8FAFC;">Arkadaşlar</h2>
+        <p class="mb-0" style="color: #94A3B8;">
+            Kampüs arkadaşlarını, bekleyen isteklerini ve gizlilik listeni tek yerden yönet.
+        </p>
+    </div>
+
+    <!-- Bildirim Mesajları -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success border-0 py-2 px-3 small mb-3"
+             style="background: rgba(16, 185, 129, 0.14); color: #6EE7B7; border-radius: 12px;">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger border-0 py-2 px-3 small mb-3"
+             style="background: rgba(239, 68, 68, 0.14); color: #FCA5A5; border-radius: 12px;">
+            @TempData["ErrorMessage"]
+        </div>
+    }
+
+    <!-- TEK MERKEZİ PANEL -->
+    <div class="glass-card p-3 p-md-4">
+
+        <!-- Üst Araç Çubuğu: Solda 3 Sekme | Sağda Kompakt Arama -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3"
+             style="border-bottom: 1px solid rgba(58, 80, 107, 0.35);">
+
+            <!-- 3 Sekmeli Gezinme -->
+            <ul class="nav nav-pills gap-1" id="socialTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link minimal-tab active d-flex align-items-center gap-2"
+                            id="friends-tab" data-bs-toggle="tab" data-bs-target="#friends-pane"
+                            type="button" role="tab" aria-controls="friends-pane" aria-selected="true">
+                        <span>Arkadaşlarım</span>
+                        <span class="tab-count">@Model.Count()</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link minimal-tab d-flex align-items-center gap-2"
+                            id="requests-tab" data-bs-toggle="tab" data-bs-target="#requests-pane"
+                            type="button" role="tab" aria-controls="requests-pane" aria-selected="false">
+                        <span>İstekler</span>
+                        @if (incomingRequests.Any())
+                        {
+                            <span class="tab-count tab-count-alert">@incomingRequests.Count</span>
+                        }
+                        else
+                        {
+                            <span class="tab-count">@totalRequests</span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link minimal-tab d-flex align-items-center gap-2"
+                            id="blocked-tab" data-bs-toggle="tab" data-bs-target="#blocked-pane"
+                            type="button" role="tab" aria-controls="blocked-pane" aria-selected="false">
+                        <span>Engellenenler</span>
+                        <span class="tab-count">@blockedUsers.Count</span>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Kompakt Arama Çubuğu -->
+            <form asp-action="Index" method="get" class="d-flex align-items-center gap-2 search-compact">
+                <input type="text"
+                       name="search"
+                       value="@searchQuery"
+                       class="form-control form-control-sm form-control-dark"
+                       placeholder="Kullanıcı ara..."
+                       style="border-radius: 10px; padding: 0.45rem 0.75rem;" />
+                <button type="submit" class="btn btn-sm px-3 text-nowrap"
+                        style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding-top: 0.42rem; padding-bottom: 0.42rem;">
+                    Ara
+                </button>
+                @if (!string.IsNullOrWhiteSpace(searchQuery))
+                {
+                    <a asp-action="Index" class="btn btn-sm px-2 text-decoration-none" title="Aramayı Temizle"
+                       style="background: rgba(255, 255, 255, 0.06); color: #94A3B8; border-radius: 10px;">
+                        ✕
+                    </a>
+                }
+            </form>
+        </div>
+
+        <!-- ARAMA SONUÇLARI (Yalnızca arama yapıldığında panel içinde açılır) -->
+        @if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            <div class="mb-4 pb-3" style="border-bottom: 1px solid rgba(56, 189, 248, 0.25);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold" style="color: #38BDF8;">
+                        "@searchQuery" arama sonuçları (@searchResults.Count)
+                    </span>
+                    <a asp-action="Index" class="small text-decoration-none" style="color: #94A3B8;">Kapat</a>
+                </div>
+
+                @if (!searchResults.Any())
+                {
+                    <p class="small mb-0 py-2" style="color: #94A3B8;">
+                        Eşleşen yeni kullanıcı bulunamadı.
+                    </p>
+                }
+                else
+                {
+                    <div class="d-flex flex-column">
+                        @foreach (var student in searchResults)
+                        {
+                            var displayName = !string.IsNullOrWhiteSpace(student.FullName) ? student.FullName : student.UserName;
+                            var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpper() : "?";
+
+                            <div class="social-row d-flex justify-content-between align-items-center gap-3">
+                                <a asp-controller="Account" asp-action="Profile" asp-route-id="@student.Id"
+                                   class="d-flex align-items-center gap-3 overflow-hidden text-decoration-none profile-link">
+                                    <div class="avatar-box" style="background: rgba(56, 189, 248, 0.16); color: #38BDF8;">
+                                        @initial
+                                    </div>
+                                    <div class="text-truncate">
+                                        <div class="fw-semibold small text-truncate profile-name" style="color: #F8FAFC;">@displayName</div>
+                                        <div class="text-truncate" style="color: #94A3B8; font-size: 0.8rem;">
+                                            @@@student.UserName @(string.IsNullOrWhiteSpace(student.Department) ? "" : $"• {student.Department}")
+                                        </div>
+                                    </div>
+                                </a>
+
+                                <div class="d-flex gap-2 flex-shrink-0">
+                                    <form asp-action="SendRequest" method="post">
+                                        <input type="hidden" name="targetUserId" value="@student.Id" />
+                                        <input type="hidden" name="search" value="@searchQuery" />
+                                        <button type="submit" class="btn btn-sm action-btn-primary">
+                                            + Ekle
+                                        </button>
+                                    </form>
+                                    <form asp-action="BlockUser" method="post"
+                                          onsubmit="return confirm('Bu kullanıcıyı engellemek istediğinize emin misiniz?');">
+                                        <input type="hidden" name="targetUserId" value="@student.Id" />
+                                        <button type="submit" class="btn btn-sm action-btn-danger">
+                                            Engelle
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- SEKME İÇERİKLERİ -->
+        <div class="tab-content" id="socialTabsContent">
+
+            <!-- 1. SEKME: ARKADAŞLARIM -->
+            <div class="tab-pane fade show active" id="friends-pane" role="tabpanel" aria-labelledby="friends-tab">
+                @if (!Model.Any())
+                {
+                    <div class="text-center py-5">
+                        <p class="mb-1 fw-medium" style="color: #CBD5E1;">Henüz arkadaşın yok</p>
+                        <p class="small mb-0" style="color: #94A3B8;">
+                            Sağ üstteki arama kutusundan kullanıcı adı yazarak arkadaş ekleyebilirsin.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column">
+                        @foreach (var relation in Model)
+                        {
+                            var friend = relation.SenderUserId == currentUserId ? relation.ReceiverUser : relation.SenderUser;
+                            if (friend == null) continue;
+                            var displayName = !string.IsNullOrWhiteSpace(friend.FullName) ? friend.FullName : friend.UserName;
+                            var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpper() : "?";
+
+                            <div class="social-row d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                <a asp-controller="Account" asp-action="Profile" asp-route-id="@friend.Id"
+                                   class="d-flex align-items-center gap-3 overflow-hidden text-decoration-none profile-link">
+                                    <div class="avatar-box" style="background: rgba(56, 189, 248, 0.16); color: #38BDF8;">
+                                        @initial
+                                    </div>
+                                    <div class="text-truncate">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-semibold text-truncate profile-name" style="color: #F8FAFC;">@displayName</span>
+                                            <span class="badge px-2 py-1 flex-shrink-0"
+                                                  style="background: rgba(245, 158, 11, 0.14); color: #FCD34D; border-radius: 6px; font-size: 0.72rem;">
+                                                🔥 @friend.DailyStreak gün
+                                            </span>
+                                        </div>
+                                        <div class="text-truncate" style="color: #94A3B8; font-size: 0.82rem;">
+                                            @@@friend.UserName @(string.IsNullOrWhiteSpace(friend.Department) ? "" : $"• {friend.Department}")
+                                        </div>
+                                    </div>
+                                </a>
+
+                                <div class="d-flex gap-2 flex-shrink-0">
+                                    <form asp-action="RemoveFriend" method="post"
+                                          onsubmit="return confirm('Bu kişiyi arkadaş listenizden çıkarmak istediğinize emin misiniz?');">
+                                        <input type="hidden" name="friendshipId" value="@relation.Id" />
+                                        <button type="submit" class="btn btn-sm action-btn-ghost">
+                                            Çıkar
+                                        </button>
+                                    </form>
+                                    <form asp-action="BlockUser" method="post"
+                                          onsubmit="return confirm('Bu kullanıcıyı engellemek istediğinize emin misiniz? Arkadaşlığınız da sonlanacaktır.');">
+                                        <input type="hidden" name="targetUserId" value="@friend.Id" />
+                                        <button type="submit" class="btn btn-sm action-btn-danger">
+                                            Engelle
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- 2. SEKME: İSTEKLER (Gelen + Gönderilen Tek Çatı Altında) -->
+            <div class="tab-pane fade" id="requests-pane" role="tabpanel" aria-labelledby="requests-tab">
+                @if (totalRequests == 0)
+                {
+                    <div class="text-center py-5">
+                        <p class="mb-1 fw-medium" style="color: #CBD5E1;">Bekleyen istek yok</p>
+                        <p class="small mb-0" style="color: #94A3B8;">
+                            Sana gelen veya senin gönderdiğin arkadaşlık istekleri burada görünür.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <!-- Gelen İstekler -->
+                    @if (incomingRequests.Any())
+                    {
+                        <div class="section-label mb-2" style="color: #38BDF8;">
+                            Gelen İstekler (@incomingRequests.Count)
+                        </div>
+                        <div class="d-flex flex-column @(outgoingRequests.Any() ? "mb-4" : "")">
+                            @foreach (var req in incomingRequests)
+                            {
+                                var sender = req.SenderUser;
+                                if (sender == null) continue;
+                                var displayName = !string.IsNullOrWhiteSpace(sender.FullName) ? sender.FullName : sender.UserName;
+                                var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpper() : "?";
+
+                                <div class="social-row d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                    <a asp-controller="Account" asp-action="Profile" asp-route-id="@sender.Id"
+                                       class="d-flex align-items-center gap-3 overflow-hidden text-decoration-none profile-link">
+                                        <div class="avatar-box" style="background: rgba(16, 185, 129, 0.16); color: #6EE7B7;">
+                                            @initial
+                                        </div>
+                                        <div class="text-truncate">
+                                            <div class="fw-semibold text-truncate profile-name" style="color: #F8FAFC;">@displayName</div>
+                                            <div class="text-truncate" style="color: #94A3B8; font-size: 0.82rem;">
+                                                @@@sender.UserName @(string.IsNullOrWhiteSpace(sender.Department) ? "" : $"• {sender.Department}")
+                                            </div>
+                                        </div>
+                                    </a>
+
+                                    <div class="d-flex gap-2 flex-shrink-0">
+                                        <form asp-action="AcceptRequest" method="post">
+                                            <input type="hidden" name="friendshipId" value="@req.Id" />
+                                            <button type="submit" class="btn btn-sm action-btn-success">
+                                                Kabul Et
+                                            </button>
+                                        </form>
+                                        <form asp-action="DeclineOrCancel" method="post">
+                                            <input type="hidden" name="friendshipId" value="@req.Id" />
+                                            <button type="submit" class="btn btn-sm action-btn-ghost">
+                                                Reddet
+                                            </button>
+                                        </form>
+                                        <form asp-action="BlockUser" method="post"
+                                              onsubmit="return confirm('Bu kullanıcıyı engellemek istediğinize emin misiniz?');">
+                                            <input type="hidden" name="targetUserId" value="@sender.Id" />
+                                            <button type="submit" class="btn btn-sm action-btn-danger">
+                                                Engelle
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Gönderilen İstekler -->
+                    @if (outgoingRequests.Any())
+                    {
+                        <div class="section-label mb-2" style="color: #94A3B8;">
+                            Gönderilen İstekler (@outgoingRequests.Count)
+                        </div>
+                        <div class="d-flex flex-column">
+                            @foreach (var req in outgoingRequests)
+                            {
+                                var receiver = req.ReceiverUser;
+                                if (receiver == null) continue;
+                                var displayName = !string.IsNullOrWhiteSpace(receiver.FullName) ? receiver.FullName : receiver.UserName;
+                                var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpper() : "?";
+
+                                <div class="social-row d-flex justify-content-between align-items-center gap-3">
+                                    <a asp-controller="Account" asp-action="Profile" asp-route-id="@receiver.Id"
+                                       class="d-flex align-items-center gap-3 overflow-hidden text-decoration-none profile-link">
+                                        <div class="avatar-box" style="background: rgba(255, 255, 255, 0.08); color: #CBD5E1;">
+                                            @initial
+                                        </div>
+                                        <div class="text-truncate">
+                                            <div class="fw-semibold text-truncate profile-name" style="color: #F8FAFC;">@displayName</div>
+                                            <div class="text-truncate" style="color: #94A3B8; font-size: 0.82rem;">
+                                                @@@receiver.UserName • Onay bekleniyor
+                                            </div>
+                                        </div>
+                                    </a>
+
+                                    <form asp-action="DeclineOrCancel" method="post" class="flex-shrink-0">
+                                        <input type="hidden" name="friendshipId" value="@req.Id" />
+                                        <button type="submit" class="btn btn-sm action-btn-ghost">
+                                            İptal Et
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+
+            <!-- 3. SEKME: ENGELLENENLER -->
+            <div class="tab-pane fade" id="blocked-pane" role="tabpanel" aria-labelledby="blocked-tab">
+                @if (!blockedUsers.Any())
+                {
+                    <div class="text-center py-5">
+                        <p class="mb-1 fw-medium" style="color: #CBD5E1;">Engellenen kullanıcı yok</p>
+                        <p class="small mb-0" style="color: #94A3B8;">
+                            Engellediğin hesapları buradan görebilir ve engelini kaldırabilirsin.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column">
+                        @foreach (var block in blockedUsers)
+                        {
+                            var blocked = block.ReceiverUser;
+                            if (blocked == null) continue;
+                            var displayName = !string.IsNullOrWhiteSpace(blocked.FullName) ? blocked.FullName : blocked.UserName;
+                            var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpper() : "?";
+
+                            <div class="social-row d-flex justify-content-between align-items-center gap-3">
+                                <div class="d-flex align-items-center gap-3 overflow-hidden">
+                                    <div class="avatar-box" style="background: rgba(239, 68, 68, 0.14); color: #FCA5A5;">
+                                        @initial
+                                    </div>
+                                    <div class="text-truncate">
+                                        <div class="fw-semibold text-truncate" style="color: #F8FAFC;">@displayName</div>
+                                        <div class="text-truncate" style="color: #94A3B8; font-size: 0.82rem;">
+                                            @@@blocked.UserName
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <form asp-action="UnblockUser" method="post" class="flex-shrink-0">
+                                    <input type="hidden" name="friendshipId" value="@block.Id" />
+                                    <button type="submit" class="btn btn-sm action-btn-success">
+                                        Engeli Kaldır
+                                    </button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<style>
+    .minimal-tab {
+        color: #94A3B8 !important;
+        background: transparent;
+        border-radius: 10px !important;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.9rem;
+        font-weight: 500;
+        transition: all 0.18s ease;
+    }
+
+    .minimal-tab:hover {
+        color: #F8FAFC !important;
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .minimal-tab.active {
+        color: #38BDF8 !important;
+        background: rgba(56, 189, 248, 0.14) !important;
+    }
+
+    .tab-count {
+        font-size: 0.75rem;
+        padding: 0.1rem 0.45rem;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #CBD5E1;
+    }
+
+    .minimal-tab.active .tab-count {
+        background: rgba(56, 189, 248, 0.22);
+        color: #E0F2FE;
+    }
+
+    .tab-count-alert {
+        background: #38BDF8 !important;
+        color: #0B132B !important;
+        font-weight: 700;
+    }
+
+    .search-compact {
+        width: 100%;
+        max-width: 340px;
+    }
+
+    .section-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+    }
+
+    .social-row {
+        padding: 0.8rem 0.75rem;
+        border-radius: 12px;
+        transition: background 0.15s ease;
+        border-bottom: 1px solid rgba(58, 80, 107, 0.2);
+    }
+
+    .social-row:last-child {
+        border-bottom: none;
+    }
+
+    .social-row:hover {
+        background: rgba(255, 255, 255, 0.035);
+    }
+
+    .profile-link:hover .profile-name {
+        color: #38BDF8 !important;
+    }
+
+    .avatar-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .action-btn-primary {
+        background: rgba(56, 189, 248, 0.16);
+        color: #38BDF8;
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        border-radius: 9px;
+        padding: 0.3rem 0.75rem;
+    }
+
+    .action-btn-success {
+        background: rgba(16, 185, 129, 0.16);
+        color: #6EE7B7;
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 9px;
+        padding: 0.3rem 0.75rem;
+    }
+
+    .action-btn-ghost {
+        background: rgba(255, 255, 255, 0.06);
+        color: #CBD5E1;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 9px;
+        padding: 0.3rem 0.75rem;
+    }
+
+    .action-btn-danger {
+        background: rgba(239, 68, 68, 0.12);
+        color: #FCA5A5;
+        border: 1px solid rgba(239, 68, 68, 0.25);
+        border-radius: 9px;
+        padding: 0.3rem 0.75rem;
+    }
+</style>

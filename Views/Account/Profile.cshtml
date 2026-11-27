@@ -1,16 +1,19 @@
 @model AnkuFocus.Models.ViewModels.EditProfileViewModel
 @using AnkuFocus.Controllers
 @{
-    ViewData["Title"] = "Profilim";
-
     string username = ViewBag.Username ?? "";
     string role = ViewBag.Role ?? "Student";
     int dailyStreak = ViewBag.DailyStreak != null ? (int)ViewBag.DailyStreak : 0;
     int bestStreak = ViewBag.BestDailyStreak != null ? (int)ViewBag.BestDailyStreak : 0;
     int focusScore = ViewBag.FocusScore != null ? (int)ViewBag.FocusScore : 100;
 
-    int followersCount = ViewBag.FollowersCount != null ? (int)ViewBag.FollowersCount : 0;
-    int followingCount = ViewBag.FollowingCount != null ? (int)ViewBag.FollowingCount : 0;
+    // 5. HAFTA: Sosyal modül verileri (gerçek arkadaş sayısı ve başkasının profili bilgileri)
+    bool isOwnProfile = ViewBag.IsOwnProfile != null ? (bool)ViewBag.IsOwnProfile : true;
+    int profileUserId = ViewBag.ProfileUserId != null ? (int)ViewBag.ProfileUserId : 0;
+    int friendsCount = ViewBag.FriendsCount != null ? (int)ViewBag.FriendsCount : 0;
+    int incomingRequestsCount = ViewBag.IncomingRequestsCount != null ? (int)ViewBag.IncomingRequestsCount : 0;
+    string relationStatus = ViewBag.RelationStatus as string ?? "None";
+    int? friendshipId = ViewBag.FriendshipId as int?;
 
     int dailyTotal = ViewBag.DailyTotalSeconds != null ? (int)ViewBag.DailyTotalSeconds : 0;
     int weeklyTotal = ViewBag.WeeklyTotalSeconds != null ? (int)ViewBag.WeeklyTotalSeconds : 0;
@@ -23,6 +26,8 @@
     // Baş harf avatarı için
     string displayName = !string.IsNullOrWhiteSpace(Model.FullName) ? Model.FullName : username;
     string avatarInitial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Substring(0, 1).ToUpper() : "U";
+
+    ViewData["Title"] = isOwnProfile ? "Profilim" : $"{displayName} - Profil";
 
     // Saniyeyi okunabilir "X sa Y dk Z sn" formatına çeviren yerel yardımcı fonksiyon
     string FormatDuration(int totalSeconds)
@@ -42,10 +47,20 @@
 <div class="row justify-content-center">
     <div class="col-lg-9">
 
-        <!-- 1. ÜST BÖLÜM: KULLANICI BİLGİLERİ, TAKİPÇİLER VE YÖNETİM BUTONLARI (Kutusuz geniş yerleşim) -->
+        <!-- 5. HAFTA: Başka bir kullanıcının profiline bakılıyorsa geri dönüş linki -->
+        @if (!isOwnProfile)
+        {
+            <div class="mb-3">
+                <a asp-controller="Friend" asp-action="Index" class="small text-decoration-none" style="color: #94A3B8;">
+                    ← Arkadaşlara Dön
+                </a>
+            </div>
+        }
+
+        <!-- 1. ÜST BÖLÜM: KULLANICI BİLGİLERİ, ARKADAŞ SAYISI VE YÖNETİM / SOSYAL BUTONLAR -->
         <div class="px-1 pt-2 pb-4 mb-4" style="border-bottom: 1px solid rgba(51, 65, 85, 0.55);">
             <div class="d-flex flex-column flex-md-row align-items-center align-items-md-start justify-content-between gap-3">
-                
+
                 <!-- Sol: Avatar ve Kişisel Bilgiler -->
                 <div class="d-flex flex-column flex-sm-row align-items-center text-center text-sm-start gap-3">
                     <div class="d-flex align-items-center justify-content-center fw-bold"
@@ -69,32 +84,118 @@
                     </div>
                 </div>
 
-                <!-- Sağ: Profili Düzenle & Admin Paneli Butonları (Alt alta hizalı) -->
-                <div class="d-flex flex-column align-items-stretch gap-2" style="min-width: 155px;">
-                    <a asp-controller="Account" asp-action="EditProfile"
-                       class="btn px-3 py-2 fw-semibold text-center"
-                       style="background: rgba(51, 65, 85, 0.55); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 14px; font-size: 0.9rem;">
-                        Profili Düzenle
-                    </a>
+                <!-- Sağ: Kendi profilinde yönetim butonları, başkasının profilinde arkadaşlık/engelleme butonları -->
+                <div class="d-flex flex-column align-items-stretch gap-2" style="min-width: 165px;">
+                    @if (isOwnProfile)
+                    {
+                        <a asp-controller="Account" asp-action="EditProfile"
+                           class="btn px-3 py-2 fw-semibold text-center"
+                           style="background: rgba(51, 65, 85, 0.55); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 14px; font-size: 0.9rem;">
+                            Profili Düzenle
+                        </a>
 
-                    <a asp-controller="Admin" asp-action="Index"
-                       class="btn px-3 py-2 fw-semibold text-center"
-                       style="background: rgba(200, 90, 90, 0.18); border: 1px solid rgba(200, 90, 90, 0.5); color: #FCA5A5; border-radius: 14px; font-size: 0.9rem;">
-                        Admin Paneli
-                    </a>
+                        <a asp-controller="Admin" asp-action="Index"
+                           class="btn px-3 py-2 fw-semibold text-center"
+                           style="background: rgba(200, 90, 90, 0.18); border: 1px solid rgba(200, 90, 90, 0.5); color: #FCA5A5; border-radius: 14px; font-size: 0.9rem;">
+                            Admin Paneli
+                        </a>
+                    }
+                    else
+                    {
+                        <!-- 5. HAFTA: Başka kullanıcının profilindeki dinamik arkadaşlık aksiyonları -->
+                        @if (relationStatus == "None")
+                        {
+                            <form asp-controller="Friend" asp-action="SendRequest" method="post">
+                                <input type="hidden" name="targetUserId" value="@profileUserId" />
+                                <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                        style="background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.4); color: #38BDF8; border-radius: 14px; font-size: 0.9rem;">
+                                    + Arkadaş Ekle
+                                </button>
+                            </form>
+                        }
+                        else if (relationStatus == "PendingSent" && friendshipId.HasValue)
+                        {
+                            <form asp-controller="Friend" asp-action="DeclineOrCancel" method="post">
+                                <input type="hidden" name="friendshipId" value="@friendshipId.Value" />
+                                <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                        style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #CBD5E1; border-radius: 14px; font-size: 0.9rem;">
+                                    İsteği İptal Et
+                                </button>
+                            </form>
+                        }
+                        else if (relationStatus == "PendingReceived" && friendshipId.HasValue)
+                        {
+                            <form asp-controller="Friend" asp-action="AcceptRequest" method="post">
+                                <input type="hidden" name="friendshipId" value="@friendshipId.Value" />
+                                <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                        style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); color: #6EE7B7; border-radius: 14px; font-size: 0.9rem;">
+                                    İsteği Kabul Et
+                                </button>
+                            </form>
+                            <form asp-controller="Friend" asp-action="DeclineOrCancel" method="post">
+                                <input type="hidden" name="friendshipId" value="@friendshipId.Value" />
+                                <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                        style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #CBD5E1; border-radius: 14px; font-size: 0.9rem;">
+                                    İsteği Reddet
+                                </button>
+                            </form>
+                        }
+                        else if (relationStatus == "Accepted" && friendshipId.HasValue)
+                        {
+                            <form asp-controller="Friend" asp-action="RemoveFriend" method="post"
+                                  onsubmit="return confirm('Bu kişiyi arkadaş listenizden çıkarmak istediğinize emin misiniz?');">
+                                <input type="hidden" name="friendshipId" value="@friendshipId.Value" />
+                                <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                        style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #CBD5E1; border-radius: 14px; font-size: 0.9rem;">
+                                    Arkadaşlıktan Çıkar
+                                </button>
+                            </form>
+                        }
+
+                        <form asp-controller="Friend" asp-action="BlockUser" method="post"
+                              onsubmit="return confirm('Bu kullanıcıyı engellemek istediğinize emin misiniz?');">
+                            <input type="hidden" name="targetUserId" value="@profileUserId" />
+                            <button type="submit" class="btn w-100 px-3 py-2 fw-semibold"
+                                    style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 14px; font-size: 0.9rem;">
+                                Kullanıcıyı Engelle
+                            </button>
+                        </form>
+                    }
                 </div>
             </div>
 
-            <!-- Sosyal Takipçi / Takip Edilen Bilgisi (Kutusuz sade görünüm) -->
-            <div class="d-flex justify-content-center justify-content-sm-start gap-4 mt-4">
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fw-bold fs-5" style="color: var(--text-primary);">@followersCount</span>
-                    <span class="text-muted" style="font-size: 0.9rem;">Takipçi</span>
-                </div>
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fw-bold fs-5" style="color: var(--text-primary);">@followingCount</span>
-                    <span class="text-muted" style="font-size: 0.9rem;">Takip Edilen</span>
-                </div>
+            <!-- 5. HAFTA: Veritabanından gelen gerçek Arkadaş Sayısı (Kendi profilinde Arkadaşlar sayfasına link verir) -->
+            <div class="d-flex justify-content-center justify-content-sm-start align-items-center gap-4 mt-4">
+                @if (isOwnProfile)
+                {
+                    <a asp-controller="Friend" asp-action="Index" class="d-flex align-items-baseline gap-2 text-decoration-none">
+                        <span class="fw-bold fs-5" style="color: var(--text-primary);">@friendsCount</span>
+                        <span class="text-muted" style="font-size: 0.9rem;">Arkadaş</span>
+                    </a>
+
+                    @if (incomingRequestsCount > 0)
+                    {
+                        <a asp-controller="Friend" asp-action="Index" class="badge text-decoration-none px-2 py-1"
+                           style="background: rgba(56, 189, 248, 0.18); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; font-size: 0.8rem;">
+                            @incomingRequestsCount Bekleyen İstek
+                        </a>
+                    }
+                }
+                else
+                {
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span class="fw-bold fs-5" style="color: var(--text-primary);">@friendsCount</span>
+                        <span class="text-muted" style="font-size: 0.9rem;">Arkadaş</span>
+                    </div>
+
+                    @if (relationStatus == "Accepted")
+                    {
+                        <span class="badge px-2 py-1"
+                              style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; font-size: 0.8rem;">
+                            ✓ Arkadaşsınız
+                        </span>
+                    }
+                }
             </div>
         </div>
 
@@ -248,17 +349,14 @@
     <script>
         // Günlük / Haftalık / Aylık istatistik sekmeleri arasında geçiş yapar
         function switchStatTab(period) {
-            // Tüm sekme butonlarını sıfırla
             document.getElementById("tabDaily").classList.remove("active");
             document.getElementById("tabWeekly").classList.remove("active");
             document.getElementById("tabMonthly").classList.remove("active");
 
-            // Tüm panelleri gizle
             document.getElementById("panelDaily").classList.add("d-none");
             document.getElementById("panelWeekly").classList.add("d-none");
             document.getElementById("panelMonthly").classList.add("d-none");
 
-            // Seçilen sekmeyi ve paneli aktif yap
             if (period === 'daily') {
                 document.getElementById("tabDaily").classList.add("active");
                 document.getElementById("panelDaily").classList.remove("d-none");

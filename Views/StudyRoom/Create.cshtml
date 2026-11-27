@@ -1,0 +1,98 @@
+@model AnkuFocus.Models.ViewModels.CreateStudyRoomViewModel
+@{
+    ViewData["Title"] = "Yeni Çalışma Odası Oluştur";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <!-- Geri Dönüş Linki -->
+            <div class="mb-3">
+                <a asp-action="Index" class="text-decoration-none small" style="color: #38BDF8;">
+                    &larr; Çalışma Odalarına Dön
+                </a>
+            </div>
+
+            <div class="glass-card p-4 p-md-5">
+                <h3 class="fw-bold mb-1 text-center" style="color: #F8FAFC;">Yeni Çalışma Odası</h3>
+                <p class="text-center small mb-4" style="color: #94A3B8;">
+                    Kampüs geneline açık veya davet kodlu özel çalışma odanı oluştur.
+                </p>
+
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                    <!-- Oda Adı -->
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
+                        <input asp-for="Name" class="form-control form-control-dark" placeholder="Örn: Vize Haftası Algoritma Çalışması" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Açıklama -->
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
+                        <textarea asp-for="Description" class="form-control form-control-dark" rows="3" placeholder="Oda kuralları veya çalışılacak ders hakkında kısa bilgi..."></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Çalışma Modu ve Maksimum Katılımcı -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="RoomType" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
+                            <select asp-for="RoomType" class="form-select form-control-dark">
+                                <option value="Pomodoro">Pomodoro (Geri Sayım + Mola)</option>
+                                <option value="Timer">Timer (Serbest Süre)</option>
+                            </select>
+                            <span asp-validation-for="RoomType" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="MaxParticipants" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
+                            <input asp-for="MaxParticipants" type="number" min="2" max="50" class="form-control form-control-dark" />
+                            <span asp-validation-for="MaxParticipants" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <!-- Erişim Tipi -->
+                    <div class="mb-3">
+                        <label asp-for="AccessType" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
+                        <select asp-for="AccessType" id="accessTypeSelect" class="form-select form-control-dark">
+                            <option value="Public">Herkese Açık (Public)</option>
+                            <option value="Private">Davet Kodlu Özel Oda (Private)</option>
+                        </select>
+                        <span asp-validation-for="AccessType" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Özel Oda Seçilirse Açılan Davet Kodu Alanı -->
+                    <div class="mb-4" id="inviteCodeGroup" style="display: none;">
+                        <label asp-for="InviteCode" class="form-label small fw-semibold" style="color: #38BDF8;"></label>
+                        <input asp-for="InviteCode" class="form-control form-control-dark" placeholder="Boş bırakırsan sistem otomatik 6 haneli kod üretir" />
+                        <span asp-validation-for="InviteCode" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn-focus-action btn-action-start py-2">
+                            Odayı Oluştur
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const accessSelect = document.getElementById("accessTypeSelect");
+        const inviteGroup = document.getElementById("inviteCodeGroup");
+
+        function toggleInviteCode() {
+            inviteGroup.style.display = accessSelect.value === "Private" ? "block" : "none";
+        }
+
+        accessSelect.addEventListener("change", toggleInviteCode);
+        toggleInviteCode(); // Sayfa hata sonrası yeniden yüklenirse mevcut seçimi koru
+    </script>
+}

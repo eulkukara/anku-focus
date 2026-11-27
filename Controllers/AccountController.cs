@@ -73,7 +73,7 @@ namespace AnkuFocus.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var user = await _userManager.FindByNameAsync(model.UsernameOrEmail) 
+            var user = await _userManager.FindByNameAsync(model.UsernameOrEmail)
                        ?? await _userManager.FindByEmailAsync(model.UsernameOrEmail);
 
             if (user != null)
@@ -99,29 +99,64 @@ namespace AnkuFocus.Controllers
 
         // =========================================================
         // 1. SOSYAL & İSTATİSTİKSEL PROFİL SAYFASI (GET)
+        // 5. HAFTA: id parametresi ile başka kullanıcıların profilini görüntüleme ve gerçek arkadaş sayısı eklendi
         // =========================================================
-        [Authorize] 
+        [Authorize]
         [HttpGet]
-        public async Task<IActionResult> Profile()
+        public async Task<IActionResult> Profile(int? id = null)
         {
-            var user = await _userManager.GetUserAsync(User);
-            if (user == null) return NotFound();
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser == null) return NotFound();
+
+            // 5. HAFTA: id boşsa veya kendi id'mizse kendi profilimiz, farklıysa hedef öğrencinin profili açılır
+            bool isOwnProfile = !id.HasValue || id.Value == currentUser.Id;
+            User? targetUser = isOwnProfile
+                ? currentUser
+                : await _context.Users.FindAsync(id!.Value);
+
+            if (targetUser == null) return NotFound();
+
+            // 5. HAFTA: Başka birinin profiline bakılıyorsa aradaki arkadaşlık / engelleme durumunu kontrol et
+            string relationStatus = "None";
+            int? friendshipId = null;
+
+            if (!isOwnProfile)
+            {
+                var relation = await _context.Friendships.FirstOrDefaultAsync(f =>
+                    (f.SenderUserId == currentUser.Id && f.ReceiverUserId == targetUser.Id) ||
+                    (f.SenderUserId == targetUser.Id && f.ReceiverUserId == currentUser.Id));
+
+                if (relation != null)
+                {
+                    if (relation.Status == "Blocked")
+                    {
+                        TempData["ErrorMessage"] = "Gizlilik ayarları nedeniyle bu profile erişilemiyor.";
+                        return RedirectToAction("Index", "Friend");
+                    }
+
+                    friendshipId = relation.Id;
+                    if (relation.Status == "Accepted")
+                        relationStatus = "Accepted";
+                    else if (relation.Status == "Pending")
+                        relationStatus = relation.SenderUserId == currentUser.Id ? "PendingSent" : "PendingReceived";
+                }
+            }
 
             var today = DateTime.UtcNow.Date;
             var yesterday = today.AddDays(-1);
 
             // Günlük Seri (Streak) Güncellik Kontrolü:
             // Eğer son 30 dk barajı geçilen tarih dünden bile eskiyse seri bozulmuş demektir -> 0'la
-            if (user.DailyStreak > 0 && user.LastStudyDate?.Date < yesterday)
+            if (targetUser.DailyStreak > 0 && targetUser.LastStudyDate?.Date < yesterday)
             {
-                user.DailyStreak = 0;
-                await _userManager.UpdateAsync(user);
+                targetUser.DailyStreak = 0;
+                await _userManager.UpdateAsync(targetUser);
             }
 
             // Kullanıcının tüm çalışma oturumlarını etiket isimleriyle birlikte çekiyoruz
             var sessions = await _context.StudySessions
                 .Include(s => s.Tag)
-                .Where(s => s.UserId == user.Id)
+                .Where(s => s.UserId == targetUser.Id)
                 .ToListAsync();
 
             // 1. Odak Disiplini % Hesabı (Yalnızca Pomodoro oturumları üzerinden dakika ağırlıklı oran)
@@ -154,16 +189,29 @@ namespace AnkuFocus.Controllers
                 .OrderByDescending(x => x.TotalSeconds)
                 .ToList();
 
-            // ViewBag üzerinden tüm istatistikleri Profile.cshtml sayfasına taşıyoruz
-            ViewBag.Username = user.UserName;
-            ViewBag.Role = user.Role;
-            ViewBag.DailyStreak = user.DailyStreak;
-            ViewBag.BestDailyStreak = user.BestDailyStreak;
+            // 5. HAFTA: Veritabanından kabul edilmiş (Accepted) gerçek arkadaş sayısını çekiyoruz
+            int friendsCount = await _context.Friendships.CountAsync(f =>
+                f.Status == "Accepted" &&
+                (f.SenderUserId == targetUser.Id || f.ReceiverUserId == targetUser.Id));
+
+            int incomingRequestsCount = isOwnProfile
+                ? await _context.Friendships.CountAsync(f => f.ReceiverUserId == currentUser.Id && f.Status == "Pending")
+                : 0;
+
+            // ViewBag üzerinden tüm istatistikleri ve sosyal bilgileri Profile.cshtml sayfasına taşıyoruz
+            ViewBag.Username = targetUser.UserName;
+            ViewBag.Role = targetUser.Role;
+            ViewBag.DailyStreak = targetUser.DailyStreak;
+            ViewBag.BestDailyStreak = targetUser.BestDailyStreak;
             ViewBag.FocusScore = focusScorePercent;
 
-            // Takipçi / Takip Edilen (Gelecek hafta Friendship aktifleşince otomatik güncellenecek)
-            ViewBag.FollowersCount = 0;
-            ViewBag.FollowingCount = 0;
+            // 5. HAFTA: Sosyal modül verileri
+            ViewBag.IsOwnProfile = isOwnProfile;
+            ViewBag.ProfileUserId = targetUser.Id;
+            ViewBag.FriendsCount = friendsCount;
+            ViewBag.IncomingRequestsCount = incomingRequestsCount;
+            ViewBag.RelationStatus = relationStatus;
+            ViewBag.FriendshipId = friendshipId;
 
             // Günlük / Haftalık / Aylık toplam saniyeler ve etiket dağılımları
             ViewBag.DailyTotalSeconds = dailySessions.Sum(s => s.DurationSeconds);
@@ -176,10 +224,11 @@ namespace AnkuFocus.Controllers
 
             var model = new EditProfileViewModel
             {
-                FullName = user.FullName,
-                Department = user.Department,
-                Email = user.Email,
-                PhoneNumber = user.PhoneNumber
+                FullName = targetUser.FullName,
+                Department = targetUser.Department,
+                // Gizlilik gereği e-posta ve telefon yalnızca kendi profilinde doldurulur
+                Email = isOwnProfile ? targetUser.Email : string.Empty,
+                PhoneNumber = isOwnProfile ? targetUser.PhoneNumber : string.Empty
             };
 
             return View(model);
