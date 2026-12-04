@@ -28,9 +28,45 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
+// 6. HAFTA: Web API uç noktalarında giriş yapılmamışsa HTML login sayfasına yönlendirmek yerine 401/403 HTTP durum kodu döndürür
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+});
+
 builder.Services.AddControllersWithViews();
 
+// 6. HAFTA: Web API uç noktalarını keşfetmek ve OpenAPI/Swagger ile test etmek için eklendi
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
 var app = builder.Build();
+
+// 6. HAFTA: Geliştirme ortamında tarayıcıdan (/swagger) API uç noktalarını görsel olarak test etme arayüzünü açar
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -47,6 +83,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+// 6. HAFTA: [Route("api/[controller]")] niteliğine sahip Web API controller rotalarını aktif eder
+app.MapControllers();
 
 app.MapControllerRoute(
     name: "default",

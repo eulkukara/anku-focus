@@ -12,7 +12,7 @@ using AnkuFocus.Models; // User, Tag ve StudySession modelleri
 
 namespace anku_focus.Controllers;
 
-[Authorize] // Ana sayfaya (sayaç ekranına) yalnızca giriş yapmış öğrenciler erişebilir
+[Authorize] // Ana sayfaya yalnızca giriş yapmış öğrenciler erişebilir
 public class HomeController : Controller
 {
     private readonly ApplicationDbContext _context;

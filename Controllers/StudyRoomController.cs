@@ -24,7 +24,7 @@ namespace AnkuFocus.Controllers
             _userManager = userManager;
         }
 
-        // 1. ÇALIŞMA ODALARI LİSTESİ (GET)
+        // 1. ÇALIŞMA ODALARI LİSTESİ
         [HttpGet]
         public async Task<IActionResult> Index(string? roomType)
         {
@@ -32,7 +32,7 @@ namespace AnkuFocus.Controllers
             if (user == null)
                 return RedirectToAction("Login", "Account");
 
-            // Sistemde hiç genel (Public) oda yoksa varsayılan kampüs odalarını otomatik oluştur
+            // varsayılan odalar
             var hasPublicRooms = await _context.StudyRooms.AnyAsync(r => r.AccessType == "Public");
             if (!hasPublicRooms)
             {
@@ -71,12 +71,12 @@ namespace AnkuFocus.Controllers
                 await _context.SaveChangesAsync();
             }
 
-            // Genel (Public) odaları kurucu bilgisiyle birlikte çek
+            // public
             var publicQuery = _context.StudyRooms
                 .Include(r => r.Creator)
                 .Where(r => r.AccessType == "Public");
 
-            // İsteğe bağlı Pomodoro / Timer filtresi
+            
             if (!string.IsNullOrEmpty(roomType) && (roomType == "Pomodoro" || roomType == "Timer"))
             {
                 publicQuery = publicQuery.Where(r => r.RoomType == roomType);
@@ -86,7 +86,7 @@ namespace AnkuFocus.Controllers
                 .OrderByDescending(r => r.Id)
                 .ToListAsync();
 
-            // Kullanıcının kendi kurduğu özel (Private) odalar
+            // private
             var myPrivateRooms = await _context.StudyRooms
                 .Include(r => r.Creator)
                 .Where(r => r.AccessType == "Private" && r.CreatorId == user.Id)
@@ -101,14 +101,14 @@ namespace AnkuFocus.Controllers
             return View(publicRooms);
         }
 
-        // 2. YENİ ODA OLUŞTURMA SAYFASI (GET)
+        // 2. YENİ ODA OLUŞTURMA SAYFASI
         [HttpGet]
         public IActionResult Create()
         {
             return View(new CreateStudyRoomViewModel());
         }
 
-        // 3. YENİ ODA KAYDETME (POST)
+        // 3. YENİ ODA KAYDETME
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateStudyRoomViewModel model)
@@ -124,7 +124,7 @@ namespace AnkuFocus.Controllers
 
             if (model.AccessType == "Private")
             {
-                // Kullanıcı kod yazmadıysa otomatik 6 haneli davet kodu üret
+                
                 if (string.IsNullOrWhiteSpace(model.InviteCode))
                 {
                     finalInviteCode = Guid.NewGuid().ToString("N")[..6].ToUpper();
@@ -133,7 +133,7 @@ namespace AnkuFocus.Controllers
                 {
                     finalInviteCode = model.InviteCode.Trim().ToUpper();
 
-                    // Aynı davet koduna sahip başka özel oda var mı kontrol et
+                    
                     var codeExists = await _context.StudyRooms
                         .AnyAsync(r => r.AccessType == "Private" && r.InviteCode == finalInviteCode);
 
@@ -163,7 +163,7 @@ namespace AnkuFocus.Controllers
             return RedirectToAction(nameof(Details), new { id = newRoom.Id, code = newRoom.InviteCode });
         }
 
-        // 4. DAVET KODUYLA ÖZEL ODAYA KATILMA (POST)
+        // 4. DAVET KODUYLA ÖZEL ODAYA KATILMA
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> JoinByCode(string inviteCode)
@@ -190,7 +190,7 @@ namespace AnkuFocus.Controllers
             return RedirectToAction(nameof(Details), new { id = room.Id, code = room.InviteCode });
         }
 
-        // 5. ODA İÇİ / DETAY EKRANI (GET)
+        // 5. ODA İÇİ / DETAY EKRANI
         [HttpGet]
         public async Task<IActionResult> Details(int id, string? code)
         {
@@ -205,7 +205,7 @@ namespace AnkuFocus.Controllers
             if (room == null)
                 return NotFound();
 
-            // Özel oda güvenlik kontrolü: Kurucu, Admin veya doğru davet koduna sahip kişiler girebilir
+           
             if (room.AccessType == "Private")
             {
                 var isCreatorOrAdmin = room.CreatorId == user.Id || user.Role == "Admin";
@@ -225,7 +225,7 @@ namespace AnkuFocus.Controllers
             return View(room);
         }
 
-        // 6. ODA SİLME (POST)
+        // 6. ODA SİLME
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
@@ -238,21 +238,21 @@ namespace AnkuFocus.Controllers
             if (room == null)
                 return NotFound();
 
-            // Sadece odayı kuran kişi veya Admin silebilir
+            
             if (room.CreatorId != user.Id && user.Role != "Admin")
             {
                 TempData["ErrorMessage"] = "Yalnızca kendi oluşturduğunuz odaları silebilirsiniz.";
                 return RedirectToAction(nameof(Index));
             }
 
-            // Odaya bağlı geçmiş oturumlar varsa yabancı anahtar hatası vermemesi için bağlantısını kopar
+            // yabancı anahtar hatası
             var relatedSessions = await _context.StudySessions
                 .Where(s => s.StudyRoomId == id)
                 .ToListAsync();
 
             foreach (var session in relatedSessions)
             {
-                session.StudyRoomId = null;
+                session.StudyRoomId = null; 
             }
 
             _context.StudyRooms.Remove(room);

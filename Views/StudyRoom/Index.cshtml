@@ -8,7 +8,7 @@
 }
 
 <div class="container py-4">
-    <!-- Üst Başlık ve Yeni Oda Butonu -->
+    
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1" style="color: #F8FAFC;">Çalışma Odaları</h2>
@@ -21,7 +21,7 @@
         </a>
     </div>
 
-    <!-- Bildirim Mesajları (TempData) -->
+   
     @if (TempData["SuccessMessage"] != null)
     {
         <div class="alert alert-success border-0 mb-4" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border-radius: 14px;">
@@ -35,10 +35,10 @@
         </div>
     }
 
-    <!-- Davet Kodu ile Katılma ve Mod Filtreleme Barı -->
+    
     <div class="glass-card p-4 mb-4">
         <div class="row g-3 align-items-center justify-content-between">
-            <!-- Davet Kodu Formu -->
+            
             <div class="col-lg-6">
                 <form asp-action="JoinByCode" method="post" class="d-flex gap-2">
                     <input type="text"
@@ -53,7 +53,7 @@
                 </form>
             </div>
 
-            <!-- Pomodoro / Timer Filtresi -->
+            
             <div class="col-lg-5 d-flex justify-content-lg-end gap-2 flex-wrap">
                 <a asp-action="Index"
                    class="btn btn-sm px-3 py-2 text-decoration-none"
@@ -74,7 +74,7 @@
         </div>
     </div>
 
-    <!-- Kullanıcının Kendi Özel Odaları -->
+    
     @if (myPrivateRooms.Any())
     {
         <div class="mb-5">
@@ -132,7 +132,7 @@
         </div>
     }
 
-    <!-- Genel Kampüs Odaları -->
+    
     <div>
         <h5 class="fw-semibold mb-3" style="color: #F8FAFC;">Genel Kampüs Odaları</h5>
 

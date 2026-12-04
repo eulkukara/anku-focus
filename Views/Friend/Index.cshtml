@@ -11,7 +11,7 @@
 }
 
 <div class="container py-4">
-    <!-- Sade Üst Başlık -->
+    
     <div class="mb-4">
         <h2 class="fw-bold mb-1" style="color: #F8FAFC;">Arkadaşlar</h2>
         <p class="mb-0" style="color: #94A3B8;">
@@ -19,7 +19,7 @@
         </p>
     </div>
 
-    <!-- Bildirim Mesajları -->
+   
     @if (TempData["SuccessMessage"] != null)
     {
         <div class="alert alert-success border-0 py-2 px-3 small mb-3"
@@ -35,14 +35,14 @@
         </div>
     }
 
-    <!-- TEK MERKEZİ PANEL -->
+    
     <div class="glass-card p-3 p-md-4">
 
-        <!-- Üst Araç Çubuğu: Solda 3 Sekme | Sağda Kompakt Arama -->
+       
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3"
              style="border-bottom: 1px solid rgba(58, 80, 107, 0.35);">
 
-            <!-- 3 Sekmeli Gezinme -->
+            
             <ul class="nav nav-pills gap-1" id="socialTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link minimal-tab active d-flex align-items-center gap-2"
@@ -77,7 +77,7 @@
                 </li>
             </ul>
 
-            <!-- Kompakt Arama Çubuğu -->
+            
             <form asp-action="Index" method="get" class="d-flex align-items-center gap-2 search-compact">
                 <input type="text"
                        name="search"
@@ -99,7 +99,7 @@
             </form>
         </div>
 
-        <!-- ARAMA SONUÇLARI (Yalnızca arama yapıldığında panel içinde açılır) -->
+        
         @if (!string.IsNullOrWhiteSpace(searchQuery))
         {
             <div class="mb-4 pb-3" style="border-bottom: 1px solid rgba(56, 189, 248, 0.25);">
@@ -161,10 +161,10 @@
             </div>
         }
 
-        <!-- SEKME İÇERİKLERİ -->
+        
         <div class="tab-content" id="socialTabsContent">
 
-            <!-- 1. SEKME: ARKADAŞLARIM -->
+            
             <div class="tab-pane fade show active" id="friends-pane" role="tabpanel" aria-labelledby="friends-tab">
                 @if (!Model.Any())
                 {
@@ -227,7 +227,7 @@
                 }
             </div>
 
-            <!-- 2. SEKME: İSTEKLER (Gelen + Gönderilen Tek Çatı Altında) -->
+            
             <div class="tab-pane fade" id="requests-pane" role="tabpanel" aria-labelledby="requests-tab">
                 @if (totalRequests == 0)
                 {
@@ -240,7 +240,7 @@
                 }
                 else
                 {
-                    <!-- Gelen İstekler -->
+                    
                     @if (incomingRequests.Any())
                     {
                         <div class="section-label mb-2" style="color: #38BDF8;">
@@ -294,7 +294,7 @@
                         </div>
                     }
 
-                    <!-- Gönderilen İstekler -->
+                    
                     @if (outgoingRequests.Any())
                     {
                         <div class="section-label mb-2" style="color: #94A3B8;">
@@ -335,7 +335,7 @@
                 }
             </div>
 
-            <!-- 3. SEKME: ENGELLENENLER -->
+            
             <div class="tab-pane fade" id="blocked-pane" role="tabpanel" aria-labelledby="blocked-tab">
                 @if (!blockedUsers.Any())
                 {

@@ -6,7 +6,7 @@
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-lg-7">
-            <!-- Geri Dönüş Linki -->
+            
             <div class="mb-3">
                 <a asp-action="Index" class="text-decoration-none small" style="color: #38BDF8;">
                     &larr; Çalışma Odalarına Dön
@@ -22,21 +22,21 @@
                 <form asp-action="Create" method="post">
                     <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
 
-                    <!-- Oda Adı -->
+                    
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
                         <input asp-for="Name" class="form-control form-control-dark" placeholder="Örn: Vize Haftası Algoritma Çalışması" />
                         <span asp-validation-for="Name" class="text-danger small"></span>
                     </div>
 
-                    <!-- Açıklama -->
+                    
                     <div class="mb-3">
                         <label asp-for="Description" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
                         <textarea asp-for="Description" class="form-control form-control-dark" rows="3" placeholder="Oda kuralları veya çalışılacak ders hakkında kısa bilgi..."></textarea>
                         <span asp-validation-for="Description" class="text-danger small"></span>
                     </div>
 
-                    <!-- Çalışma Modu ve Maksimum Katılımcı -->
+                    
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label asp-for="RoomType" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
@@ -54,7 +54,7 @@
                         </div>
                     </div>
 
-                    <!-- Erişim Tipi -->
+                    
                     <div class="mb-3">
                         <label asp-for="AccessType" class="form-label small fw-semibold" style="color: #CBD5E1;"></label>
                         <select asp-for="AccessType" id="accessTypeSelect" class="form-select form-control-dark">
@@ -64,7 +64,7 @@
                         <span asp-validation-for="AccessType" class="text-danger small"></span>
                     </div>
 
-                    <!-- Özel Oda Seçilirse Açılan Davet Kodu Alanı -->
+                    
                     <div class="mb-4" id="inviteCodeGroup" style="display: none;">
                         <label asp-for="InviteCode" class="form-label small fw-semibold" style="color: #38BDF8;"></label>
                         <input asp-for="InviteCode" class="form-control form-control-dark" placeholder="Boş bırakırsan sistem otomatik 6 haneli kod üretir" />
@@ -93,6 +93,6 @@
         }
 
         accessSelect.addEventListener("change", toggleInviteCode);
-        toggleInviteCode(); // Sayfa hata sonrası yeniden yüklenirse mevcut seçimi koru
+        toggleInviteCode(); 
     </script>
 }
