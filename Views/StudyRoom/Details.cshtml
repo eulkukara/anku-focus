@@ -1,13 +1,18 @@
 @model AnkuFocus.Models.StudyRoom
+@using System.Text.Json
 @{
     ViewData["Title"] = Model.Name;
     int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
     bool isAdmin = ViewBag.IsAdmin != null && (bool)ViewBag.IsAdmin;
     bool canDelete = Model.CreatorId == currentUserId || isAdmin;
+
+    // 7. HAFTA EKLENTİSİ: Oturum kaydı için etiket listesi ve özel oda polling kodu
+    var userTags = ViewBag.UserTags as List<AnkuFocus.Models.Tag> ?? new List<AnkuFocus.Models.Tag>();
+    string roomAccessCode = ViewBag.RoomAccessCode as string ?? "";
 }
 
 <div class="container py-4">
-    
+    <!-- Üst Geri Dönüş ve Silme Alanı -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <a asp-action="Index" class="text-decoration-none small" style="color: #38BDF8;">
             &larr; Tüm Çalışma Odalarına Dön
@@ -18,7 +23,7 @@
             <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
                   onsubmit="return confirm('Bu çalışma odasını silmek istediğinize emin misiniz?');">
                 <button type="submit" class="btn btn-sm px-3 py-1"
-                        style="background: rgba(239, 68, 68, 0.18); color: #FCA5A5; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                        style="background: rgba(239, 68, 68, 0.18); color: #FCA5A5; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.35);">
                     Odayı Sil
                 </button>
             </form>
@@ -27,30 +32,35 @@
 
     @if (TempData["SuccessMessage"] != null)
     {
-        <div class="alert alert-success border-0 mb-4" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border-radius: 14px;">
+        <div class="alert alert-success border-0 mb-4" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7;">
             @TempData["SuccessMessage"]
         </div>
     }
 
+    <!-- 7. HAFTA EKLENTİSİ: API / Kapasite / Bağlantı Hata Kutusu -->
+    <div id="liveErrorBox" class="alert alert-danger border-0 mb-4 d-none"
+         style="background: rgba(239, 68, 68, 0.15); color: #FCA5A5;"></div>
+
     <div class="row g-4">
-        
-        <div class="col-lg-5">
-            <div class="glass-card p-4 h-100">
+        <!-- Sol Sütun: Oda Bilgileri + Canlı Katılımcılar -->
+        <div class="col-lg-5 d-flex flex-column gap-4">
+            <!-- Mevcut Oda Bilgileri Kartı -->
+            <div class="glass-card p-4">
                 <div class="d-flex gap-2 mb-3">
                     @if (Model.AccessType == "Private")
                     {
-                        <span class="badge px-2 py-1" style="background: rgba(168, 85, 247, 0.2); color: #D8B4FE; border-radius: 8px;">
+                        <span class="badge px-2 py-1" style="background: rgba(168, 85, 247, 0.2); color: #D8B4FE;">
                             Özel Oda
                         </span>
                     }
                     else
                     {
-                        <span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border-radius: 8px;">
+                        <span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.18); color: #6EE7B7;">
                             Herkese Açık
                         </span>
                     }
 
-                    <span class="badge px-2 py-1" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border-radius: 8px;">
+                    <span class="badge px-2 py-1" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8;">
                         @Model.RoomType Modu
                     </span>
                 </div>
@@ -64,7 +74,7 @@
                     <div class="d-flex justify-content-between small mb-2">
                         <span style="color: #94A3B8;">Oda Kurucusu</span>
                         <span class="fw-semibold" style="color: #F8FAFC;">
-                            @(!string.IsNullOrWhiteSpace(Model.Creator?.FullName) ? Model.Creator.FullName : Model.Creator?.UserName)
+                            @(!string.IsNullOrWhiteSpace(Model.Creator?.FullName) ? Model.Creator.FullName : (Model.Creator?.UserName ?? "Bilinmiyor"))
                         </span>
                     </div>
                     <div class="d-flex justify-content-between small mb-2">
@@ -91,27 +101,141 @@
                     </div>
                 }
             </div>
+
+            <!-- 7. HAFTA EKLENTİSİ: Canlı Aktif Katılımcılar Kartı (Web API Polling) -->
+            <div class="glass-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span id="liveDot" style="width: 10px; height: 10px; border-radius: 50%; background: #10B981; display: inline-block; box-shadow: 0 0 8px #10B981;"></span>
+                        <h5 class="fw-semibold mb-0" style="color: #F8FAFC;">Aktif Katılımcılar</h5>
+                    </div>
+                    <span id="participantCountBadge" class="badge px-2 py-1"
+                          style="background: rgba(56, 189, 248, 0.15); color: #38BDF8;">
+                        0 / @Model.MaxParticipants
+                    </span>
+                </div>
+
+                <div id="participantsList" class="d-flex flex-column gap-2 mb-3">
+                    <div class="small text-center py-3" style="color: #94A3B8;">
+                        Odaya bağlanılıyor...
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center small pt-2"
+                     style="border-top: 1px solid rgba(58, 80, 107, 0.35); color: #94A3B8;">
+                    <span>Otomatik Senkronizasyon: 2 sn</span>
+                    <span id="lastSyncTime">Bekleniyor...</span>
+                </div>
+            </div>
         </div>
 
-        
+        <!-- Sağ Sütun: 7. HAFTA Ortak Canlı Çalışma Sayacı ve Oturum Kaydı -->
         <div class="col-lg-7">
-            <div class="glass-card p-4 p-md-5 h-100 d-flex flex-column justify-content-center align-items-center text-center">
-                <span class="badge mb-3 px-3 py-2" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border-radius: 20px;">
-                    Oda Lobisi Hazır
-                </span>
-                <h4 class="fw-bold mb-2" style="color: #F8FAFC;">Ortak Çalışma Alanı</h4>
-                <p class="mb-4" style="color: #94A3B8; max-width: 440px;">
-                    Bu oda <strong>@Model.RoomType</strong> modu için yapılandırıldı. Odadaki anlık katılımcı listesi ve ortak canlı sayaç senkronizasyonu 7. hafta geliştirmesiyle burada aktifleşecektir.
-                </p>
+            <div class="glass-card p-4 p-md-5 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <!-- Üst Durum Rozetleri -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                        <span id="phaseBadge" class="badge px-3 py-2"
+                              style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; font-size: 0.85rem;">
+                            @(Model.RoomType == "Pomodoro" ? "Pomodoro • Çalışma" : "Serbest Zamanlayıcı")
+                        </span>
+                        <span id="runningStatusBadge" class="badge px-3 py-2"
+                              style="background: rgba(245, 158, 11, 0.18); color: #FCD34D; font-size: 0.85rem;">
+                            Duraklatıldı
+                        </span>
+                    </div>
 
-                <div class="d-flex flex-wrap justify-content-center gap-3">
-                    <a asp-controller="Home" asp-action="Index" class="btn-focus-action btn-action-start text-decoration-none px-4 py-2">
-                        Bireysel Sayaca Geç
-                    </a>
-                    <a asp-action="Index" class="btn px-4 py-2 text-decoration-none"
-                       style="background: rgba(255, 255, 255, 0.08); color: #E2E8F0; border-radius: 14px;">
-                        Başka Oda Seç
-                    </a>
+                    <!-- Ortak Büyük Dijital Sayaç -->
+                    <div class="text-center py-4 px-3 mb-3"
+                         style="background: rgba(11, 19, 43, 0.55); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 20px;">
+                        <div id="liveTimerDisplay" class="fw-bold mb-2"
+                             style="font-size: clamp(3rem, 7vw, 4.75rem); color: #F8FAFC; font-variant-numeric: tabular-nums; letter-spacing: 2px;">
+                            @(Model.RoomType == "Timer" ? "00:00" : "25:00")
+                        </div>
+                        <div id="lastActionInfo" class="small" style="color: #94A3B8;">
+                            Ortak sayaç hazır. Herhangi bir katılımcı başlattığında odadaki herkesle senkronize akar.
+                        </div>
+
+                        @if (Model.RoomType == "Pomodoro")
+                        {
+                            <div class="progress mt-3 mx-auto" style="height: 6px; max-width: 360px; background: rgba(255,255,255,0.08); border-radius: 999px;">
+                                <div id="timerProgressBar" class="progress-bar" role="progressbar"
+                                     style="width: 100%; background: #38BDF8; transition: width 0.3s ease;"></div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Ortak Sayaç Kontrol Butonları -->
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                        <button type="button" id="btnStartTimer" class="btn-focus-action btn-action-start px-4 py-2">
+                            Başlat
+                        </button>
+                        <button type="button" id="btnPauseTimer" class="btn px-4 py-2"
+                                style="background: rgba(245, 158, 11, 0.18); color: #FCD34D; border-radius: 14px; border: 1px solid rgba(245, 158, 11, 0.35);">
+                            Duraklat
+                        </button>
+                        <button type="button" id="btnResetTimer" class="btn px-4 py-2"
+                                style="background: rgba(255, 255, 255, 0.08); color: #E2E8F0; border-radius: 14px;">
+                            Sıfırla
+                        </button>
+                        @if (Model.RoomType == "Pomodoro")
+                        {
+                            <button type="button" id="btnSwitchPhase" class="btn px-3 py-2"
+                                    style="background: rgba(168, 85, 247, 0.18); color: #D8B4FE; border-radius: 14px; border: 1px solid rgba(168, 85, 247, 0.35);">
+                                Mola / Çalışma Değiştir
+                            </button>
+                        }
+                    </div>
+
+                    <!-- Pomodoro Süre Ayarlama Paneli -->
+                    @if (Model.RoomType == "Pomodoro")
+                    {
+                        <div class="p-3 mb-4" style="background: rgba(11, 19, 43, 0.45); border-radius: 14px;">
+                            <div class="small fw-semibold mb-2" style="color: #CBD5E1;">Ortak Pomodoro Süre Ayarı</div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-4">
+                                    <label for="workMinutesInput" class="form-label small mb-1" style="color: #94A3B8;">Çalışma (dk)</label>
+                                    <input type="number" id="workMinutesInput" class="form-control form-control-sm form-control-dark" min="1" max="180" value="25" />
+                                </div>
+                                <div class="col-4">
+                                    <label for="breakMinutesInput" class="form-label small mb-1" style="color: #94A3B8;">Mola (dk)</label>
+                                    <input type="number" id="breakMinutesInput" class="form-control form-control-sm form-control-dark" min="1" max="60" value="5" />
+                                </div>
+                                <div class="col-4">
+                                    <button type="button" id="btnApplyConfig" class="btn btn-sm w-100 py-2"
+                                            style="background: rgba(56, 189, 248, 0.2); color: #38BDF8; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35);">
+                                        Uygula
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- 6. Hafta API Entegrasyonu: Kişisel Oda Çalışma Oturumunu Kaydet -->
+                <div class="p-3 mt-2" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 14px;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="small fw-semibold" style="color: #6EE7B7;">Oda Çalışmamı Profile Kaydet</span>
+                        <span id="personalWorkedText" class="small" style="color: #CBD5E1;">Bu odada aktif süren: 00:00</span>
+                    </div>
+                    <div class="row g-2 align-items-center">
+                        <div class="col-sm-7">
+                            <select id="sessionTagSelect" class="form-select form-select-sm form-control-dark">
+                                <option value="">Etiket seçin (İsteğe bağlı)</option>
+                                @foreach (var tag in userTags)
+                                {
+                                    <option value="@tag.Id">#@tag.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-5">
+                            <button type="button" id="btnSaveRoomSession" class="btn btn-sm w-100 py-2"
+                                    style="background: rgba(16, 185, 129, 0.22); color: #6EE7B7; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.4);">
+                                Oturumu Kaydet
+                            </button>
+                        </div>
+                    </div>
+                    <div id="saveSessionFeedback" class="small mt-2 d-none"></div>
                 </div>
             </div>
         </div>
@@ -120,6 +244,7 @@
 
 @section Scripts {
     <script>
+        // Mevcut 5. Hafta: Davet Kodu Kopyalama
         const copyBtn = document.getElementById("copyCodeBtn");
         if (copyBtn) {
             copyBtn.addEventListener("click", function () {
@@ -130,5 +255,348 @@
                 });
             });
         }
+
+        // ============================================================
+        // 7. HAFTA: WEB API POLLING İLE CANLI KATILIMCI & SAYAÇ SENKRONİZASYONU
+        // ============================================================
+        const roomId = @Model.Id;
+        const roomType = @Html.Raw(JsonSerializer.Serialize(Model.RoomType));
+        const roomAccessCode = @Html.Raw(JsonSerializer.Serialize(roomAccessCode));
+
+        let timerState = {
+            roomType: roomType,
+            phase: "Work",
+            isRunning: false,
+            workMinutes: 25,
+            breakMinutes: 5,
+            currentSeconds: roomType === "Timer" ? 0 : 25 * 60,
+            lastActionBy: null
+        };
+
+        let anchorSeconds = timerState.currentSeconds;
+        let anchorTimeMs = Date.now();
+        let personalWorkedSeconds = 0;
+        let lastLocalTickMs = Date.now();
+        let pollIntervalId = null;
+        let tickIntervalId = null;
+
+        const elErrorBox = document.getElementById("liveErrorBox");
+        const elParticipantsList = document.getElementById("participantsList");
+        const elParticipantBadge = document.getElementById("participantCountBadge");
+        const elLastSyncTime = document.getElementById("lastSyncTime");
+        const elPhaseBadge = document.getElementById("phaseBadge");
+        const elRunningBadge = document.getElementById("runningStatusBadge");
+        const elTimerDisplay = document.getElementById("liveTimerDisplay");
+        const elLastActionInfo = document.getElementById("lastActionInfo");
+        const elProgressBar = document.getElementById("timerProgressBar");
+        const elPersonalWorked = document.getElementById("personalWorkedText");
+        const elSaveFeedback = document.getElementById("saveSessionFeedback");
+        const elWorkInput = document.getElementById("workMinutesInput");
+        const elBreakInput = document.getElementById("breakMinutesInput");
+
+        const btnStart = document.getElementById("btnStartTimer");
+        const btnPause = document.getElementById("btnPauseTimer");
+        const btnReset = document.getElementById("btnResetTimer");
+        const btnSwitchPhase = document.getElementById("btnSwitchPhase");
+        const btnApplyConfig = document.getElementById("btnApplyConfig");
+        const btnSaveSession = document.getElementById("btnSaveRoomSession");
+
+        function buildLiveUrl(endpoint) {
+            const base = `/api/StudyRoomLiveApi/${roomId}/${endpoint}`;
+            return roomAccessCode ? `${base}?code=${encodeURIComponent(roomAccessCode)}` : base;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function formatSeconds(totalSeconds) {
+            const sec = Math.max(0, Math.floor(totalSeconds));
+            const hrs = Math.floor(sec / 3600);
+            const mins = Math.floor((sec % 3600) / 60);
+            const rem = sec % 60;
+            const mm = String(mins).padStart(2, "0");
+            const ss = String(rem).padStart(2, "0");
+            return hrs > 0 ? `${String(hrs).padStart(2, "0")}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        function playBellSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(660, ctx.currentTime);
+                gain.gain.setValueAtTime(0.18, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.0);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 1.0);
+            } catch {
+                // Tarayıcı ses politikası engellerse sessiz devam et
+            }
+        }
+
+        function showLiveError(message) {
+            elErrorBox.textContent = message;
+            elErrorBox.classList.remove("d-none");
+        }
+
+        function clearLiveError() {
+            elErrorBox.classList.add("d-none");
+            elErrorBox.textContent = "";
+        }
+
+        function renderParticipants(data) {
+            elParticipantBadge.textContent = `${data.activeCount} / ${data.maxParticipants}`;
+
+            if (!data.participants || data.participants.length === 0) {
+                elParticipantsList.innerHTML = `
+                    <div class="small text-center py-3" style="color: #94A3B8;">
+                        Şu an odada aktif katılımcı görünmüyor.
+                    </div>`;
+                return;
+            }
+
+            elParticipantsList.innerHTML = data.participants.map(p => {
+                const name = escapeHtml(p.fullName || p.userName || "Öğrenci");
+                const userName = escapeHtml(p.userName || "");
+                const dept = p.department ? ` • ${escapeHtml(p.department)}` : "";
+                const initial = escapeHtml((p.fullName || p.userName || "?").charAt(0).toUpperCase());
+
+                const badges = [];
+                if (p.isCurrentUser) {
+                    badges.push(`<span class="badge px-2 py-1" style="background: rgba(16, 185, 129, 0.2); color: #6EE7B7;">Sen</span>`);
+                }
+                if (p.isCreator) {
+                    badges.push(`<span class="badge px-2 py-1" style="background: rgba(56, 189, 248, 0.2); color: #38BDF8;">Kurucu</span>`);
+                }
+
+                return `
+                    <div class="p-2 px-3 d-flex justify-content-between align-items-center gap-2"
+                         style="background: rgba(11, 19, 43, 0.6); border-radius: 12px; border: 1px solid rgba(58, 80, 107, 0.35);">
+                        <div class="d-flex align-items-center gap-2 overflow-hidden">
+                            <div class="d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                 style="width: 36px; height: 36px; border-radius: 10px; background: rgba(56, 189, 248, 0.16); color: #38BDF8;">
+                                ${initial}
+                            </div>
+                            <div class="text-truncate">
+                                <div class="small fw-semibold text-truncate" style="color: #F8FAFC;">${name}</div>
+                                <div class="text-truncate" style="font-size: 0.75rem; color: #94A3B8;">\u0040${userName}${dept}</div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-1 flex-shrink-0">${badges.join("")}</div>
+                    </div>`;
+            }).join("");
+        }
+
+        function renderTimerUi(displaySeconds) {
+            elTimerDisplay.textContent = formatSeconds(displaySeconds);
+
+            if (timerState.roomType === "Pomodoro") {
+                const isBreak = timerState.phase === "Break";
+                elPhaseBadge.textContent = isBreak ? "Pomodoro • Mola Zamanı" : "Pomodoro • Çalışma Zamanı";
+                elPhaseBadge.style.background = isBreak ? "rgba(168, 85, 247, 0.2)" : "rgba(56, 189, 248, 0.15)";
+                elPhaseBadge.style.color = isBreak ? "#D8B4FE" : "#38BDF8";
+
+                if (elProgressBar) {
+                    const totalPhaseSeconds = (isBreak ? timerState.breakMinutes : timerState.workMinutes) * 60;
+                    const percent = totalPhaseSeconds > 0 ? Math.min(100, Math.max(0, (displaySeconds / totalPhaseSeconds) * 100)) : 0;
+                    elProgressBar.style.width = `${percent}%`;
+                    elProgressBar.style.background = isBreak ? "#C084FC" : "#38BDF8";
+                }
+            }
+
+            if (timerState.isRunning) {
+                elRunningBadge.textContent = "Canlı Akıyor";
+                elRunningBadge.style.background = "rgba(16, 185, 129, 0.2)";
+                elRunningBadge.style.color = "#6EE7B7";
+                btnStart.disabled = true;
+                btnStart.style.opacity = "0.5";
+                btnPause.disabled = false;
+                btnPause.style.opacity = "1";
+            } else {
+                elRunningBadge.textContent = "Duraklatıldı";
+                elRunningBadge.style.background = "rgba(245, 158, 11, 0.18)";
+                elRunningBadge.style.color = "#FCD34D";
+                btnStart.disabled = false;
+                btnStart.style.opacity = "1";
+                btnPause.disabled = true;
+                btnPause.style.opacity = "0.5";
+            }
+
+            if (timerState.lastActionBy) {
+                elLastActionInfo.textContent = `Son sayaç işlemi: ${timerState.lastActionBy}`;
+            }
+
+            if (elWorkInput && document.activeElement !== elWorkInput) {
+                elWorkInput.value = timerState.workMinutes;
+            }
+            if (elBreakInput && document.activeElement !== elBreakInput) {
+                elBreakInput.value = timerState.breakMinutes;
+            }
+        }
+
+        function applyServerStatus(data) {
+            const wasRunning = timerState.isRunning;
+            timerState = data.timer;
+            anchorSeconds = data.timer.currentSeconds;
+            anchorTimeMs = Date.now();
+
+            // Pomodoro süresi 0'a indiğinde sesli bildirim çal
+            if (wasRunning && !timerState.isRunning && timerState.roomType === "Pomodoro" && timerState.currentSeconds === 0) {
+                playBellSound();
+            }
+
+            renderParticipants(data);
+            renderTimerUi(anchorSeconds);
+
+            const nowText = new Date().toLocaleTimeString("tr-TR");
+            elLastSyncTime.textContent = `Son güncelleme: ${nowText}`;
+        }
+
+        async function pollRoomStatus() {
+            try {
+                const res = await fetch(buildLiveUrl("status"), {
+                    method: "GET",
+                    cache: "no-store"
+                });
+
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showLiveError(payload.message || "Oda durumu alınamadı.");
+                    return;
+                }
+
+                clearLiveError();
+                applyServerStatus(payload);
+            } catch {
+                showLiveError("Sunucu bağlantısı geçici olarak kesildi, yeniden deneniyor...");
+            }
+        }
+
+        async function sendTimerAction(action, extraPayload = {}) {
+            try {
+                const res = await fetch(buildLiveUrl("timer"), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action, ...extraPayload })
+                });
+
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showLiveError(payload.message || "Sayaç komutu uygulanamadı.");
+                    return;
+                }
+
+                clearLiveError();
+                applyServerStatus(payload);
+            } catch {
+                showLiveError("Sayaç komutu gönderilirken bağlantı hatası oluştu.");
+            }
+        }
+
+        function localTick() {
+            const now = Date.now();
+            const deltaSeconds = (now - lastLocalTickMs) / 1000;
+            lastLocalTickMs = now;
+
+            let displaySeconds = anchorSeconds;
+            if (timerState.isRunning) {
+                const elapsedSinceSync = Math.floor((now - anchorTimeMs) / 1000);
+                if (timerState.roomType === "Timer") {
+                    displaySeconds = anchorSeconds + elapsedSinceSync;
+                } else {
+                    displaySeconds = Math.max(0, anchorSeconds - elapsedSinceSync);
+                }
+
+                if (timerState.roomType === "Timer" || timerState.phase === "Work") {
+                    personalWorkedSeconds += Math.max(0, deltaSeconds);
+                    elPersonalWorked.textContent = `Bu odada aktif süren: ${formatSeconds(personalWorkedSeconds)}`;
+                }
+            }
+
+            renderTimerUi(displaySeconds);
+        }
+
+        // Kontrol Butonu Olayları
+        btnStart.addEventListener("click", () => sendTimerAction("start"));
+        btnPause.addEventListener("click", () => sendTimerAction("pause"));
+        btnReset.addEventListener("click", () => sendTimerAction("reset"));
+
+        if (btnSwitchPhase) {
+            btnSwitchPhase.addEventListener("click", () => sendTimerAction("switchPhase"));
+        }
+
+        if (btnApplyConfig) {
+            btnApplyConfig.addEventListener("click", () => {
+                const workMinutes = parseInt(elWorkInput.value, 10);
+                const breakMinutes = parseInt(elBreakInput.value, 10);
+                sendTimerAction("configure", { workMinutes, breakMinutes });
+            });
+        }
+
+        // 6. Hafta StudySessionsApi Entegrasyonu: Oda Oturumunu Kaydetme
+        btnSaveSession.addEventListener("click", async () => {
+            const workedSec = Math.floor(personalWorkedSeconds);
+            elSaveFeedback.classList.remove("d-none");
+
+            if (workedSec < 60) {
+                elSaveFeedback.style.color = "#FCD34D";
+                elSaveFeedback.textContent = `Oturumun kaydedilebilmesi için en az 60 saniye aktif çalışmalısınız (Şu an: ${workedSec} sn).`;
+                return;
+            }
+
+            const selectedTagVal = document.getElementById("sessionTagSelect").value;
+            const requestBody = {
+                sessionType: timerState.roomType === "Timer" ? "Timer" : "Pomodoro",
+                plannedSeconds: timerState.roomType === "Timer" ? workedSec : (timerState.workMinutes * 60),
+                durationSeconds: workedSec,
+                tagId: selectedTagVal ? parseInt(selectedTagVal, 10) : null,
+                studyRoomId: roomId
+            };
+
+            try {
+                const res = await fetch("/api/StudySessionsApi", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const result = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    elSaveFeedback.style.color = "#FCA5A5";
+                    elSaveFeedback.textContent = result.message || "Oturum kaydedilemedi.";
+                    return;
+                }
+
+                personalWorkedSeconds = 0;
+                elPersonalWorked.textContent = "Bu odada aktif süren: 00:00";
+                elSaveFeedback.style.color = "#6EE7B7";
+                elSaveFeedback.textContent = "Oda çalışma oturumunuz başarıyla profilinize kaydedildi!";
+            } catch {
+                elSaveFeedback.style.color = "#FCA5A5";
+                elSaveFeedback.textContent = "Kayıt sırasında bağlantı hatası oluştu.";
+            }
+        });
+
+        // Sayfadan ayrılırken aktif listeden hemen çık (sendBeacon)
+        window.addEventListener("pagehide", () => {
+            if (pollIntervalId) clearInterval(pollIntervalId);
+            if (tickIntervalId) clearInterval(tickIntervalId);
+            navigator.sendBeacon(`/api/StudyRoomLiveApi/${roomId}/leave`);
+        });
+
+        // İlk açılışta hemen senkronize et ve 2 saniyelik polling döngüsünü başlat
+        pollRoomStatus();
+        pollIntervalId = setInterval(pollRoomStatus, 2000);
+        tickIntervalId = setInterval(localTick, 500);
     </script>
 }

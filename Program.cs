@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using AnkuFocus.Data;
 using AnkuFocus.Models;
+// 7. HAFTA EKLENTİSİ: Canlı çalışma odası servisini kullanmak için
+using AnkuFocus.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,6 +60,9 @@ builder.Services.AddControllersWithViews();
 // 6. HAFTA: Web API uç noktalarını keşfetmek ve OpenAPI/Swagger ile test etmek için eklendi
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// 7. HAFTA EKLENTİSİ: Tüm kullanıcıların aynı oda durumunu paylaşması için Singleton servis kaydı
+builder.Services.AddSingleton<StudyRoomLiveService>();
 
 var app = builder.Build();
 

@@ -222,6 +222,15 @@ namespace AnkuFocus.Controllers
             ViewBag.CurrentUserId = user.Id;
             ViewBag.IsAdmin = user.Role == "Admin";
 
+            // 7. HAFTA EKLENTİSİ: Oda içi oturum kaydı için kullanıcının etiketleri ve özel oda API erişim kodu
+            ViewBag.UserTags = await _context.Tags
+                .Where(t => t.UserId == user.Id)
+                .OrderBy(t => t.Name)
+                .ToListAsync();
+            ViewBag.RoomAccessCode = room.AccessType == "Private"
+                ? (!string.IsNullOrWhiteSpace(code) ? code.Trim() : room.InviteCode)
+                : null;
+
             return View(room);
         }
 
