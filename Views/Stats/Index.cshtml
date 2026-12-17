@@ -1,0 +1,220 @@
+@model List<AnkuFocus.Models.StudySession>
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Çalışma İstatistikleri";
+
+    int todayMinutes = ViewBag.TodayMinutes != null ? (int)ViewBag.TodayMinutes : 0;
+    int weekMinutes = ViewBag.WeekMinutes != null ? (int)ViewBag.WeekMinutes : 0;
+    int totalMinutes = ViewBag.TotalMinutes != null ? (int)ViewBag.TotalMinutes : 0;
+    int totalSessions = ViewBag.TotalSessions != null ? (int)ViewBag.TotalSessions : 0;
+    int currentStreak = ViewBag.CurrentStreak != null ? (int)ViewBag.CurrentStreak : 0;
+
+    var last7DaysLabels = ViewBag.Last7DaysLabels as List<string> ?? new List<string>();
+    var last7DaysMinutes = ViewBag.Last7DaysMinutes as List<int> ?? new List<int>();
+    var tagLabels = ViewBag.TagLabels as List<string> ?? new List<string>();
+    var tagMinutes = ViewBag.TagMinutes as List<int> ?? new List<int>();
+
+    string FormatDuration(int minutes)
+    {
+        if (minutes < 60) return $"{minutes} dk";
+        int hrs = minutes / 60;
+        int rem = minutes % 60;
+        return rem > 0 ? $"{hrs} sa {rem} dk" : $"{hrs} sa";
+    }
+}
+
+<div class="container py-4">
+    <!-- 8. HAFTA EKLENTİSİ: Üst Başlık -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1" style="color: #F8FAFC;">Çalışma İstatistikleri</h3>
+            <div class="small" style="color: #94A3B8;">Çalışma alışkanlıklarını, günlük serini ve ders dağılımını takip et.</div>
+        </div>
+        <a asp-controller="Todo" asp-action="Index" class="btn btn-sm px-3 py-2"
+           style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35);">
+            Takvim & To-Do'ya Git
+        </a>
+    </div>
+
+    <!-- 8. HAFTA EKLENTİSİ: Özet Metrik Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="glass-card p-3 h-100">
+                <div class="small mb-1" style="color: #94A3B8;">Bugün</div>
+                <div class="fs-4 fw-bold" style="color: #38BDF8;">@FormatDuration(todayMinutes)</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="glass-card p-3 h-100">
+                <div class="small mb-1" style="color: #94A3B8;">Son 7 Gün</div>
+                <div class="fs-4 fw-bold" style="color: #6EE7B7;">@FormatDuration(weekMinutes)</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="glass-card p-3 h-100">
+                <div class="small mb-1" style="color: #94A3B8;">Toplam Çalışma</div>
+                <div class="fs-4 fw-bold" style="color: #F8FAFC;">@FormatDuration(totalMinutes)</div>
+                <div class="small" style="color: #94A3B8;">@totalSessions oturum</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="glass-card p-3 h-100">
+                <div class="small mb-1" style="color: #94A3B8;">Günlük Seri (Streak)</div>
+                <div class="fs-4 fw-bold" style="color: #FCD34D;">@currentStreak Gün</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. HAFTA EKLENTİSİ: Grafikler Satırı (Chart.js) -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="glass-card p-4 h-100">
+                <h5 class="fw-semibold mb-3" style="color: #F8FAFC;">Son 7 Günlük Çalışma Süresi (dk)</h5>
+                <div style="position: relative; height: 260px;">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="glass-card p-4 h-100 d-flex flex-column">
+                <h5 class="fw-semibold mb-3" style="color: #F8FAFC;">Etiket / Ders Dağılımı</h5>
+                @if (tagLabels.Any())
+                {
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="tagChart"></canvas>
+                    </div>
+                }
+                else
+                {
+                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-center small" style="color: #94A3B8;">
+                        Henüz kaydedilmiş çalışma oturumu bulunmuyor.<br />Sayaç veya çalışma odasından oturum kaydettikçe burada görünecek.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. HAFTA EKLENTİSİ: Son 5 Çalışma Oturumu Tablosu -->
+    <div class="glass-card p-4">
+        <h5 class="fw-semibold mb-3" style="color: #F8FAFC;">Son 5 Çalışma Oturumu</h5>
+        @if (!Model.Any())
+        {
+            <div class="small text-center py-3" style="color: #94A3B8;">
+                Henüz çalışma kaydınız yok.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-dark table-borderless align-middle mb-0" style="background: transparent;">
+                    <thead class="small" style="color: #94A3B8; border-bottom: 1px solid rgba(58, 80, 107, 0.4);">
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Tür</th>
+                            <th>Etiket</th>
+                            <th class="text-end">Süre</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            int mins = s.DurationSeconds > 0 ? (int)Math.Round(s.DurationSeconds / 60.0) : s.DurationMinutes;
+                            <tr style="border-bottom: 1px solid rgba(58, 80, 107, 0.2);">
+                                <td class="small" style="color: #CBD5E1;">@s.StartTime.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                                <td>
+                                    <span class="badge px-2 py-1"
+                                          style="background: @(s.SessionType == "Pomodoro" ? "rgba(56, 189, 248, 0.15)" : "rgba(168, 85, 247, 0.18)"); color: @(s.SessionType == "Pomodoro" ? "#38BDF8" : "#D8B4FE");">
+                                        @s.SessionType
+                                    </span>
+                                </td>
+                                <td class="small" style="color: #94A3B8;">@(s.Tag != null ? $"#{s.Tag.Name}" : "Etiketsiz")</td>
+                                <td class="small fw-semibold text-end" style="color: #6EE7B7;">@FormatDuration(mins)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <!-- 8. HAFTA EKLENTİSİ: Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const weeklyLabels = @Html.Raw(JsonSerializer.Serialize(last7DaysLabels));
+        const weeklyData = @Html.Raw(JsonSerializer.Serialize(last7DaysMinutes));
+        const tagLabels = @Html.Raw(JsonSerializer.Serialize(tagLabels));
+        const tagData = @Html.Raw(JsonSerializer.Serialize(tagMinutes));
+
+        // Son 7 Gün Sütun Grafiği
+        const weeklyCtx = document.getElementById("weeklyChart");
+        if (weeklyCtx) {
+            new Chart(weeklyCtx, {
+                type: "bar",
+                data: {
+                    labels: weeklyLabels,
+                    datasets: [{
+                        label: "Çalışma (dk)",
+                        data: weeklyData,
+                        backgroundColor: "rgba(56, 189, 248, 0.55)",
+                        borderColor: "#38BDF8",
+                        borderWidth: 1,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: "#94A3B8" },
+                            grid: { color: "rgba(58, 80, 107, 0.3)" }
+                        },
+                        x: {
+                            ticks: { color: "#94A3B8" },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Etiket / Ders Halka (Doughnut) Grafiği
+        const tagCtx = document.getElementById("tagChart");
+        if (tagCtx && tagLabels.length > 0) {
+            new Chart(tagCtx, {
+                type: "doughnut",
+                data: {
+                    labels: tagLabels,
+                    datasets: [{
+                        data: tagData,
+                        backgroundColor: [
+                            "rgba(56, 189, 248, 0.8)",
+                            "rgba(16, 185, 129, 0.8)",
+                            "rgba(168, 85, 247, 0.8)",
+                            "rgba(245, 158, 11, 0.8)",
+                            "rgba(244, 63, 94, 0.8)",
+                            "rgba(148, 163, 184, 0.8)"
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: "bottom",
+                            labels: { color: "#CBD5E1", padding: 14 }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+}

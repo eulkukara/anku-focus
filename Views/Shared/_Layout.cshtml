@@ -55,9 +55,16 @@
                                    asp-controller="Friend" asp-action="Index">Arkadaşlar</a>
                             </li>
 
+                            <!-- 8. HAFTA DEĞİŞİKLİĞİ (1): Pasif olan Takvim & To-Do linki TodoController'a bağlandı -->
                             <li class="nav-item">
-                                <!-- Gelecek haftalarda aktif olacak pasif menü öğesi -->
-                                <a class="nav-link nav-pill-link" href="#" onclick="return false;" title="Yakında aktif olacak">Takvim & To-Do</a>
+                                <a class="nav-link nav-pill-link @(currentController == "Todo" ? "active" : "")"
+                                   asp-controller="Todo" asp-action="Index">Takvim & To-Do</a>
+                            </li>
+
+                            <!-- 8. HAFTA EKLENTİSİ (2): Çalışma istatistikleri sayfası için StatsController linki eklendi -->
+                            <li class="nav-item">
+                                <a class="nav-link nav-pill-link @(currentController == "Stats" ? "active" : "")"
+                                   asp-controller="Stats" asp-action="Index">İstatistikler</a>
                             </li>
 
                             <!-- 5. HAFTA DÜZELTMESİ (3): Profil düzenleme (EditProfile) sayfasındayken de "Profilim" sekmesinin aktif görünmesi sağlandı -->

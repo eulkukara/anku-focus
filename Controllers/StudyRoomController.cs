@@ -24,7 +24,6 @@ namespace AnkuFocus.Controllers
             _userManager = userManager;
         }
 
-        // 1. ÇALIŞMA ODALARI LİSTESİ
         [HttpGet]
         public async Task<IActionResult> Index(string? roomType)
         {
@@ -32,7 +31,6 @@ namespace AnkuFocus.Controllers
             if (user == null)
                 return RedirectToAction("Login", "Account");
 
-            // varsayılan odalar
             var hasPublicRooms = await _context.StudyRooms.AnyAsync(r => r.AccessType == "Public");
             if (!hasPublicRooms)
             {
@@ -71,7 +69,6 @@ namespace AnkuFocus.Controllers
                 await _context.SaveChangesAsync();
             }
 
-            // public
             var publicQuery = _context.StudyRooms
                 .Include(r => r.Creator)
                 .Where(r => r.AccessType == "Public");
@@ -86,7 +83,6 @@ namespace AnkuFocus.Controllers
                 .OrderByDescending(r => r.Id)
                 .ToListAsync();
 
-            // private
             var myPrivateRooms = await _context.StudyRooms
                 .Include(r => r.Creator)
                 .Where(r => r.AccessType == "Private" && r.CreatorId == user.Id)
@@ -101,14 +97,12 @@ namespace AnkuFocus.Controllers
             return View(publicRooms);
         }
 
-        // 2. YENİ ODA OLUŞTURMA SAYFASI
         [HttpGet]
         public IActionResult Create()
         {
             return View(new CreateStudyRoomViewModel());
         }
 
-        // 3. YENİ ODA KAYDETME
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateStudyRoomViewModel model)
@@ -163,7 +157,6 @@ namespace AnkuFocus.Controllers
             return RedirectToAction(nameof(Details), new { id = newRoom.Id, code = newRoom.InviteCode });
         }
 
-        // 4. DAVET KODUYLA ÖZEL ODAYA KATILMA
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> JoinByCode(string inviteCode)
@@ -190,7 +183,6 @@ namespace AnkuFocus.Controllers
             return RedirectToAction(nameof(Details), new { id = room.Id, code = room.InviteCode });
         }
 
-        // 5. ODA İÇİ / DETAY EKRANI
         [HttpGet]
         public async Task<IActionResult> Details(int id, string? code)
         {
@@ -222,7 +214,7 @@ namespace AnkuFocus.Controllers
             ViewBag.CurrentUserId = user.Id;
             ViewBag.IsAdmin = user.Role == "Admin";
 
-            // 7. HAFTA EKLENTİSİ: Oda içi oturum kaydı için kullanıcının etiketleri ve özel oda API erişim kodu
+            // 7. HAFTA EKLENTİSİ
             ViewBag.UserTags = await _context.Tags
                 .Where(t => t.UserId == user.Id)
                 .OrderBy(t => t.Name)
@@ -234,7 +226,6 @@ namespace AnkuFocus.Controllers
             return View(room);
         }
 
-        // 6. ODA SİLME
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
@@ -254,7 +245,6 @@ namespace AnkuFocus.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // yabancı anahtar hatası
             var relatedSessions = await _context.StudySessions
                 .Where(s => s.StudyRoomId == id)
                 .ToListAsync();

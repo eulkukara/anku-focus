@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using AnkuFocus.Data;
 using AnkuFocus.Models;
-// 7. HAFTA EKLENTİSİ: Canlı çalışma odası servisini kullanmak için
+
 using AnkuFocus.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,7 +30,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
-// 6. HAFTA: Web API uç noktalarında giriş yapılmamışsa HTML login sayfasına yönlendirmek yerine 401/403 HTTP durum kodu döndürür
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Events.OnRedirectToLogin = context =>
@@ -57,16 +57,16 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddControllersWithViews();
 
-// 6. HAFTA: Web API uç noktalarını keşfetmek ve OpenAPI/Swagger ile test etmek için eklendi
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 7. HAFTA EKLENTİSİ: Tüm kullanıcıların aynı oda durumunu paylaşması için Singleton servis kaydı
+// 7. HAFTA EKLENTİSİ
 builder.Services.AddSingleton<StudyRoomLiveService>();
 
 var app = builder.Build();
 
-// 6. HAFTA: Geliştirme ortamında tarayıcıdan (/swagger) API uç noktalarını görsel olarak test etme arayüzünü açar
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -89,7 +89,7 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
-// 6. HAFTA: [Route("api/[controller]")] niteliğine sahip Web API controller rotalarını aktif eder
+
 app.MapControllers();
 
 app.MapControllerRoute(

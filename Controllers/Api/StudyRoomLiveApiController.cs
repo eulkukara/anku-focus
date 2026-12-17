@@ -12,7 +12,7 @@ using AnkuFocus.Services;
 
 namespace AnkuFocus.Controllers.Api
 {
-    // 7. HAFTA: Çalışma odalarının canlı katılımcı listesini ve ortak sayacını yöneten Web API controller
+  
     [ApiController]
     [Authorize]
     [Route("api/[controller]")]
@@ -32,7 +32,7 @@ namespace AnkuFocus.Controllers.Api
             _liveService = liveService;
         }
 
-        // 1. POLLING & HEARTBEAT: Her 2 saniyede bir odanın aktif kullanıcılarını ve ortak sayacını döner
+       
         // GET: /api/StudyRoomLiveApi/{roomId}/status?code=...
         [HttpGet("{roomId:int}/status")]
         public async Task<IActionResult> GetStatus(int roomId, [FromQuery] string? code)
@@ -55,7 +55,7 @@ namespace AnkuFocus.Controllers.Api
             return Ok(status);
         }
 
-        // 2. ORTAK SAYAÇ KOMUTU: Başlat, Duraklat, Sıfırla, Faz Değiştir veya Süre Ayarla
+    
         // POST: /api/StudyRoomLiveApi/{roomId}/timer?code=...
         [HttpPost("{roomId:int}/timer")]
         public async Task<IActionResult> ControlTimer(
@@ -81,7 +81,7 @@ namespace AnkuFocus.Controllers.Api
             return Ok(status);
         }
 
-        // 3. ODADAN ÇIKIŞ BİLDİRİMİ: Kullanıcı sayfadan ayrıldığında aktif listeden anında düşer
+    
         // POST: /api/StudyRoomLiveApi/{roomId}/leave
         [HttpPost("{roomId:int}/leave")]
         public async Task<IActionResult> Leave(int roomId)
@@ -94,7 +94,7 @@ namespace AnkuFocus.Controllers.Api
             return Ok(new { message = "Odadan çıkış bildirildi." });
         }
 
-        // Özel (Private) odalarda sadece kurucu, Admin veya doğru davet koduna sahip öğrenci erişebilir
+       
         private static bool HasRoomAccess(StudyRoom room, User user, string? code)
         {
             if (room.AccessType != "Private")

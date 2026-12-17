@@ -7,10 +7,10 @@ using AnkuFocus.Models.DTOs;
 
 namespace AnkuFocus.Services
 {
-    // Tüm çalışma odalarının canlı katılımcılarını ve ortak sayaç durumlarını bellekte tutan servis
+
     public class StudyRoomLiveService
     {
-        // Polling sinyali 12 saniyeden uzun süre gelmeyen kullanıcı odadan çıkmış sayılır
+   
         private static readonly TimeSpan ParticipantTimeout = TimeSpan.FromSeconds(12);
 
         private readonly ConcurrentDictionary<int, RoomRuntimeState> _rooms = new();
@@ -39,7 +39,7 @@ namespace AnkuFocus.Services
             public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
         }
 
-        // Her polling isteğinde kullanıcının "hala odadayım" sinyalini (heartbeat) günceller ve güncel durumu döner
+        
         public (RoomLiveStatusDto? Status, string? Error) HeartbeatAndGetStatus(StudyRoom room, User currentUser)
         {
             var state = GetOrCreateState(room);
@@ -62,7 +62,7 @@ namespace AnkuFocus.Services
             }
         }
 
-        // Başlat, Duraklat, Sıfırla, Faz Değiştir ve Süre Ayarla komutlarını uygular
+        
         public (RoomLiveStatusDto? Status, string? Error) ApplyTimerAction(
             StudyRoom room,
             User currentUser,
@@ -161,7 +161,7 @@ namespace AnkuFocus.Services
             }
         }
 
-        // Kullanıcı odadan çıktığında veya sekmeyi kapattığında listeden hemen düşürür
+       
         public void LeaveRoom(int roomId, int userId)
         {
             if (!_rooms.TryGetValue(roomId, out var state))
@@ -216,7 +216,6 @@ namespace AnkuFocus.Services
             };
         }
 
-        // Gerçek sunucu saati farkına göre sayacı günceller; istemci saatinden bağımsız sapmasız senkronizasyon sağlar
         private static void SyncTimerState(RoomRuntimeState state, DateTime now)
         {
             if (!state.IsRunning || !state.StartedAtUtc.HasValue)

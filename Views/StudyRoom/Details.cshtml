@@ -12,7 +12,7 @@
 }
 
 <div class="container py-4">
-    <!-- Üst Geri Dönüş ve Silme Alanı -->
+   
     <div class="d-flex justify-content-between align-items-center mb-3">
         <a asp-action="Index" class="text-decoration-none small" style="color: #38BDF8;">
             &larr; Tüm Çalışma Odalarına Dön
@@ -42,9 +42,9 @@
          style="background: rgba(239, 68, 68, 0.15); color: #FCA5A5;"></div>
 
     <div class="row g-4">
-        <!-- Sol Sütun: Oda Bilgileri + Canlı Katılımcılar -->
+        
         <div class="col-lg-5 d-flex flex-column gap-4">
-            <!-- Mevcut Oda Bilgileri Kartı -->
+          
             <div class="glass-card p-4">
                 <div class="d-flex gap-2 mb-3">
                     @if (Model.AccessType == "Private")
@@ -133,7 +133,7 @@
         <div class="col-lg-7">
             <div class="glass-card p-4 p-md-5 h-100 d-flex flex-column justify-content-between">
                 <div>
-                    <!-- Üst Durum Rozetleri -->
+                   
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
                         <span id="phaseBadge" class="badge px-3 py-2"
                               style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; font-size: 0.85rem;">
@@ -145,7 +145,7 @@
                         </span>
                     </div>
 
-                    <!-- Ortak Büyük Dijital Sayaç -->
+                    
                     <div class="text-center py-4 px-3 mb-3"
                          style="background: rgba(11, 19, 43, 0.55); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 20px;">
                         <div id="liveTimerDisplay" class="fw-bold mb-2"
@@ -165,7 +165,7 @@
                         }
                     </div>
 
-                    <!-- Ortak Sayaç Kontrol Butonları -->
+                    
                     <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
                         <button type="button" id="btnStartTimer" class="btn-focus-action btn-action-start px-4 py-2">
                             Başlat
@@ -187,7 +187,7 @@
                         }
                     </div>
 
-                    <!-- Pomodoro Süre Ayarlama Paneli -->
+                   
                     @if (Model.RoomType == "Pomodoro")
                     {
                         <div class="p-3 mb-4" style="background: rgba(11, 19, 43, 0.45); border-radius: 14px;">
@@ -212,7 +212,6 @@
                     }
                 </div>
 
-                <!-- 6. Hafta API Entegrasyonu: Kişisel Oda Çalışma Oturumunu Kaydet -->
                 <div class="p-3 mt-2" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 14px;">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <span class="small fw-semibold" style="color: #6EE7B7;">Oda Çalışmamı Profile Kaydet</span>
@@ -244,7 +243,7 @@
 
 @section Scripts {
     <script>
-        // Mevcut 5. Hafta: Davet Kodu Kopyalama
+        
         const copyBtn = document.getElementById("copyCodeBtn");
         if (copyBtn) {
             copyBtn.addEventListener("click", function () {
@@ -256,9 +255,8 @@
             });
         }
 
-        // ============================================================
-        // 7. HAFTA: WEB API POLLING İLE CANLI KATILIMCI & SAYAÇ SENKRONİZASYONU
-        // ============================================================
+        // 7. HAFTA
+       
         const roomId = @Model.Id;
         const roomType = @Html.Raw(JsonSerializer.Serialize(Model.RoomType));
         const roomAccessCode = @Html.Raw(JsonSerializer.Serialize(roomAccessCode));
@@ -340,7 +338,7 @@
                 osc.start();
                 osc.stop(ctx.currentTime + 1.0);
             } catch {
-                // Tarayıcı ses politikası engellerse sessiz devam et
+                
             }
         }
 
@@ -450,7 +448,7 @@
             anchorSeconds = data.timer.currentSeconds;
             anchorTimeMs = Date.now();
 
-            // Pomodoro süresi 0'a indiğinde sesli bildirim çal
+            
             if (wasRunning && !timerState.isRunning && timerState.roomType === "Pomodoro" && timerState.currentSeconds === 0) {
                 playBellSound();
             }
@@ -526,7 +524,7 @@
             renderTimerUi(displaySeconds);
         }
 
-        // Kontrol Butonu Olayları
+       
         btnStart.addEventListener("click", () => sendTimerAction("start"));
         btnPause.addEventListener("click", () => sendTimerAction("pause"));
         btnReset.addEventListener("click", () => sendTimerAction("reset"));
@@ -543,7 +541,7 @@
             });
         }
 
-        // 6. Hafta StudySessionsApi Entegrasyonu: Oda Oturumunu Kaydetme
+       
         btnSaveSession.addEventListener("click", async () => {
             const workedSec = Math.floor(personalWorkedSeconds);
             elSaveFeedback.classList.remove("d-none");
@@ -587,14 +585,14 @@
             }
         });
 
-        // Sayfadan ayrılırken aktif listeden hemen çık (sendBeacon)
+       
         window.addEventListener("pagehide", () => {
             if (pollIntervalId) clearInterval(pollIntervalId);
             if (tickIntervalId) clearInterval(tickIntervalId);
             navigator.sendBeacon(`/api/StudyRoomLiveApi/${roomId}/leave`);
         });
 
-        // İlk açılışta hemen senkronize et ve 2 saniyelik polling döngüsünü başlat
+        
         pollRoomStatus();
         pollIntervalId = setInterval(pollRoomStatus, 2000);
         tickIntervalId = setInterval(localTick, 500);
